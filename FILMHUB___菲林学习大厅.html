@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-accent="yellow">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>FILMHUB · 菲林学习大厅</title>
+  <meta name="description" content="DSE 终极 UP 池 · 菲林学习大厅统一启动台" />
+
+  <!-- iOS Safari / Android PWA Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="菲林大厅" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0c0d10" />
+
+  <!-- Inline SVG apple-touch-icon (Data URI, zero external dependency) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230c0d10'/%3E%3Crect x='10' y='10' width='160' height='160' rx='30' fill='none' stroke='%23f5d000' stroke-width='4' stroke-opacity='0.4'/%3E%3Crect x='34' y='52' width='112' height='76' rx='14' fill='%23f5d000'/%3E%3Crect x='46' y='62' width='12' height='10' rx='2' fill='%230c0d10'/%3E%3Crect x='46' y='108' width='12' height='10' rx='2' fill='%230c0d10'/%3E%3Crect x='122' y='62' width='12' height='10' rx='2' fill='%230c0d10'/%3E%3Crect x='122' y='108' width='12' height='10' rx='2' fill='%230c0d10'/%3E%3Cpath d='M90 66l5.5 16.5L112 88l-16.5 5.5L90 110l-5.5-16.5L68 88l16.5-5.5z' fill='%230c0d10'/%3E%3C/svg%3E" />
+
+  <style>
+    /* =====================================================================
+       ZZZ Industrial Theme Tokens & Accent System
+       ===================================================================== */
+    :root {
+      --bg: #0c0d10;
+      --bg-elev: #12141a;
+      --card: #16181e;
+      --card-hover: #1b1e26;
+      --border: #272b36;
+      --border-strong: #373c4a;
+      --text: #f5f7fa;
+      --text-soft: #9aa2b1;
+      --text-muted: #6c7382;
+      --accent: #f5d000;
+      --accent-rgb: 245, 208, 0;
+      --accent-ink: #0c0d10;
+      --cash: #00e5c8;
+      --cash-rgb: 0, 229, 200;
+      --danger: #ff4d4f;
+      --ok: #10b981;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --radius-xl: 20px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f1f3f7;
+      --bg-elev: #e7eaf0;
+      --card: #ffffff;
+      --card-hover: #f8f9fc;
+      --border: #d9dee8;
+      --border-strong: #c2cad8;
+      --text: #111318;
+      --text-soft: #4e5666;
+      --text-muted: #767f92;
+      --shadow: 0 10px 26px rgba(17, 19, 24, 0.08);
+    }
+
+    /* 5 Saveable UP Theme Accents */
+    html[data-accent="yellow"] { --accent: #f5d000; --accent-rgb: 245, 208, 0; --accent-ink: #0c0d10; }
+    html[data-accent="cyan"]   { --accent: #00e5c8; --accent-rgb: 0, 229, 200; --accent-ink: #061816; }
+    html[data-accent="red"]    { --accent: #ff4d4f; --accent-rgb: 255, 77, 79; --accent-ink: #ffffff; }
+    html[data-accent="purple"] { --accent: #a855f7; --accent-rgb: 168, 85, 247; --accent-ink: #ffffff; }
+    html[data-accent="blue"]   { --accent: #38bdf8; --accent-rgb: 56, 189, 248; --accent-ink: #071924; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      line-height: 1.5;
+      min-height: 100%;
+    }
+
+    /* Subtle film-grain & grid backdrop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(rgba(var(--accent-rgb), 0.07) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(var(--accent-rgb), 0.04) 0%, transparent 260px);
+      background-size: 24px 24px, 100% 100%;
+      opacity: 0.7;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(34px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Industrial Warning Stripe & Film Sprockets */
+    .hazard-strip {
+      height: 5px;
+      width: 100%;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--accent),
+        var(--accent) 10px,
+        transparent 10px,
+        transparent 20px
+      );
+      opacity: 0.85;
+    }
+
+    .sprocket-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+      opacity: 0.25;
+      height: 8px;
+    }
+    .sprocket {
+      width: 14px;
+      height: 6px;
+      border-radius: 2px;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Top Header / Command Bar */
+    .hero-header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+      display: inline-block;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .icon-btn:hover { border-color: var(--accent); background: var(--card-hover); }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Live Clock & Greeting Banner */
+    .clock-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+    .clock-left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .clock-time {
+      font-size: 20px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+    }
+    html[data-theme="light"] .clock-time { color: var(--text); }
+    .clock-date {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .greeting-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+    }
+
+    /* UP Banner / Season Card */
+    .season-card {
+      position: relative;
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.11) 0%, transparent 55%), var(--bg-elev);
+      border: 1px solid rgba(var(--accent-rgb), 0.32);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .season-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .season-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .season-goal {
+      margin: 6px 0 2px;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.35;
+    }
+    .season-meta {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .season-days {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .season-days-num {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    html[data-theme="light"] .season-days-num { color: var(--text); }
+    .season-days-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-soft);
+      margin-top: 2px;
+    }
+    .edit-season-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .edit-season-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+    .film-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .film-progress-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .film-track {
+      height: 9px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .film-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), rgba(var(--accent-rgb), 0.72));
+      border-radius: 999px;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.45);
+    }
+
+    /* Section Headings */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      text-transform: uppercase;
+    }
+    .section-bar {
+      width: 4px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .section-hint {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Core 3 Tool Entry Cards */
+    .tools-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 720px) {
+      .tools-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .tool-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .tool-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--accent);
+      opacity: 0.85;
+    }
+    .tool-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(var(--accent-rgb), 0.65);
+      box-shadow: 0 14px 36px rgba(var(--accent-rgb), 0.12);
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tool-badge {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    html[data-theme="light"] .tool-badge { color: var(--text); }
+    .tool-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    html[data-theme="light"] .tool-icon-box { color: var(--text); }
+
+    .tool-name {
+      margin: 4px 0 0;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+    .tool-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .tool-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      color: var(--text-soft);
+      border: 1px solid var(--border);
+    }
+    .tool-desc {
+      margin: 8px 0 0;
+      font-size: 12.5px;
+      color: var(--text-soft);
+      line-height: 1.55;
+    }
+
+    .tool-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .tool-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .preview-tip-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .preview-tip-btn:hover { color: var(--accent); }
+
+    .tool-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 46px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 14px;
+      font-weight: 900;
+      text-decoration: none;
+      transition: transform 0.14s ease, filter 0.14s ease;
+      box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.25);
+    }
+    .tool-cta:hover { filter: brightness(1.05); }
+    .tool-cta:active { transform: scale(0.97); }
+
+    /* Dual-Currency Quick Panel */
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .currency-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 600px) {
+      .currency-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .curr-pill {
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .curr-pill:active { transform: scale(0.985); }
+    .curr-pill.study { border-left: 4px solid var(--accent); }
+    .curr-pill.cash { border-left: 4px solid var(--cash); }
+    .curr-pill:hover { border-color: var(--border-strong); }
+
+    .curr-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .curr-value {
+      font-size: 24px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .curr-pill.study .curr-value { color: var(--accent); }
+    html[data-theme="light"] .curr-pill.study .curr-value { color: #9c7a00; }
+    .curr-pill.cash .curr-value { color: var(--cash); }
+    html[data-theme="light"] .curr-pill.cash .curr-value { color: #0b8a7a; }
+    .curr-note {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .detect-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .detect-badge.none {
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+
+    /* Daily Launchpad Checklist */
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      min-height: 48px;
+    }
+    .task-item:hover { border-color: var(--border-strong); }
+    .task-item.done {
+      border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.08);
+    }
+    .task-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      transition: all 0.16s ease;
+      color: var(--accent-ink);
+    }
+    .task-item.done .task-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .task-body { flex: 1; min-width: 0; }
+    .task-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.4;
+    }
+    .task-item.done .task-title {
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+    .task-sub-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .task-reward {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    html[data-theme="light"] .task-reward { color: #9c7a00; }
+    .run-toggle-chip {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--text-soft);
+      cursor: pointer;
+    }
+    .run-toggle-chip.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .launchpad-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      text-decoration: none;
+      transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .btn-danger {
+      background: rgba(255, 77, 79, 0.14);
+      color: #ff6b6b;
+      border-color: rgba(255, 77, 79, 0.35);
+    }
+
+    /* Quick Dock */
+    .dock-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 600px) {
+      .dock-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .dock-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 900;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .dock-btn:hover { border-color: var(--accent); }
+    .dock-btn:active { transform: scale(0.97); }
+
+    /* Footer */
+    .app-footer {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 8px 6px 2px;
+      line-height: 1.6;
+    }
+
+    /* Modal System */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    @media (min-width: 600px) {
+      .modal-backdrop { align-items: center; }
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 900; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-soft);
+    }
+    .field input, .field select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #0c0d10;
+      font-weight: 900;
+      font-size: 12px;
+    }
+    .swatch.active {
+      border-color: var(--text);
+      transform: scale(1.08);
+    }
+
+    /* File check rows */
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .status-tag {
+      font-size: 11px;
+      font-weight: 900;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--text-soft);
+      border: 1px solid var(--border);
+    }
+    .status-tag.ok { color: var(--ok); border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.12); }
+    .status-tag.warn { color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.12); }
+
+    .guide-box {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--text-soft);
+      line-height: 1.65;
+    }
+    .guide-box strong { color: var(--text); }
+
+    /* Toast */
+    .toast-box {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(92vw, 380px);
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--accent);
+      color: var(--accent-ink);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 900;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      animation: slideUp 0.18s ease-out;
+    }
+    .toast.warn { background: #f59e0b; color: #0c0d10; }
+    .toast.ok { background: #10b981; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <div id="toast-box" class="toast-box" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Top Hero Command Bar -->
+    <header class="hero-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <path d="M6.5 4v16M17.5 4v16" />
+              <path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <div style="min-width:0;">
+            <h1 id="hub-title-el" class="brand-title">FILMHUB · 菲林学习大厅</h1>
+            <div class="brand-sub"><span class="live-dot"></span>统一启动台 · 单图标直达三大工坊</div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="theme-btn" class="icon-btn" title="切换深浅主题" aria-label="切换深浅主题">
+            <svg id="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <svg id="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+              <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+          <button id="check-btn" class="icon-btn" title="同目录文件自检" aria-label="同目录文件自检">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+          </button>
+          <button id="settings-btn" class="icon-btn" title="个性化设置" aria-label="个性化设置">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.66.26 1.15.86 1.51 1.51H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Clock & Dynamic Greeting -->
+      <div class="clock-bar">
+        <div class="clock-left">
+          <span id="live-time" class="clock-time">--:--</span>
+          <span id="live-date" class="clock-date">----.--.--</span>
+        </div>
+        <div id="live-greeting" class="greeting-pill">准备就绪，开启今日节奏</div>
+      </div>
+
+      <!-- UP Pool & Season Countdown Card -->
+      <div class="season-card">
+        <button id="season-edit-btn" class="edit-season-btn" title="编辑目标与赛季" aria-label="编辑目标与赛季">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+        </button>
+        <div class="season-top" style="padding-right:34px;">
+          <div>
+            <span class="season-badge">★ 终极 UP 池</span>
+            <div id="season-goal-el" class="season-goal">DSE 目标成绩 → 消防员梦想</div>
+            <div id="season-name-el" class="season-meta">2026.12.23 — 2027.01.16（冲刺渣马 5km）</div>
+          </div>
+          <div class="season-days">
+            <div id="season-days-left" class="season-days-num">--</div>
+            <div id="season-days-label" class="season-days-label">距目标日(天)</div>
+          </div>
+        </div>
+        <div class="film-progress-wrap">
+          <div class="film-progress-head">
+            <span>赛季胶片进度</span>
+            <span id="season-pct-label">0%</span>
+          </div>
+          <div class="film-track"><div id="season-fill" class="film-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hazard-strip" aria-hidden="true"></div>
+    </header>
+
+    <!-- Core 3 Tool Entry Cards -->
+    <div class="section-head">
+      <h2 class="section-title"><span class="section-bar"></span>核心工坊入口</h2>
+      <span class="section-hint">同窗口无缝跳转</span>
+    </div>
+
+    <section class="tools-grid" aria-label="三大核心工具">
+      <!-- 01: Ledger -->
+      <article class="tool-card">
+        <div>
+          <div class="tool-top">
+            <span class="tool-badge">LEDGER · 01</span>
+            <span class="tool-icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /><circle cx="16" cy="14.5" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+          </div>
+          <h3 class="tool-name">菲林双币账本</h3>
+          <div class="tool-tags">
+            <span class="tool-tag">双币隔离</span>
+            <span class="tool-tag">微习惯</span>
+            <span class="tool-tag">DSE 7科</span>
+            <span class="tool-tag">自定义目标</span>
+          </div>
+          <p class="tool-desc">真钱菲林与学习菲林严格隔离，每日打卡、高难委托、双钥匙校验、兑换卡池与 Keep 流水导出。</p>
+        </div>
+        <div class="tool-footer">
+          <div class="tool-meta-row">
+            <span id="last-ledger">上次访问：尚未记录</span>
+            <button type="button" class="preview-tip-btn" data-preview-file="ledger.html">预览说明</button>
+          </div>
+          <a href="./ledger.html" class="tool-cta" data-tool="ledger">进入账本 →</a>
+        </div>
+      </article>
+
+      <!-- 02: LexiFilm -->
+      <article class="tool-card">
+        <div>
+          <div class="tool-top">
+            <span class="tool-badge">LEXIFILM · 02</span>
+            <span class="tool-icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><path d="M8 7h8M8 11h6" />
+              </svg>
+            </span>
+          </div>
+          <h3 class="tool-name">英语文章与单词工坊</h3>
+          <div class="tool-tags">
+            <span class="tool-tag">HKDSE Lv.2→3</span>
+            <span class="tool-tag">点词朗读</span>
+            <span class="tool-tag">SM-2</span>
+            <span class="tool-tag">TSV导出</span>
+          </div>
+          <p class="tool-desc">文章阅读与生成、即点即查发音、SM-2 单词闪卡复习与 AnkiMobile 导卡联动。</p>
+        </div>
+        <div class="tool-footer">
+          <div class="tool-meta-row">
+            <span id="last-lexifilm">上次访问：尚未记录</span>
+            <button type="button" class="preview-tip-btn" data-preview-file="lexifilm.html">预览说明</button>
+          </div>
+          <a href="./lexifilm.html" class="tool-cta" data-tool="lexifilm">进入工坊 →</a>
+        </div>
+      </article>
+
+      <!-- 03: FilmCard -->
+      <article class="tool-card">
+        <div>
+          <div class="tool-top">
+            <span class="tool-badge">FILMCARD · 03</span>
+            <span class="tool-icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="7" width="14" height="14" rx="2.5" /><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2" />
+              </svg>
+            </span>
+          </div>
+          <h3 class="tool-name">全科 Anki 记忆工坊</h3>
+          <div class="tool-tags">
+            <span class="tool-tag">中/数/中史/历史/地理/公社</span>
+            <span class="tool-tag">Cloze &amp; 错题</span>
+          </div>
+          <p class="tool-desc">覆盖非英文 6 科的间隔重复卡片、闭卷回忆草稿、交叉穿插复习与统计图表。</p>
+        </div>
+        <div class="tool-footer">
+          <div class="tool-meta-row">
+            <span id="last-filmcard">上次访问：尚未记录</span>
+            <button type="button" class="preview-tip-btn" data-preview-file="filmcard.html">预览说明</button>
+          </div>
+          <a href="./filmcard.html" class="tool-cta" data-tool="filmcard">进入卡片 →</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- Dual-Currency Quick Snapshot Panel -->
+    <section class="panel-card" aria-label="双币速记参考面板">
+      <div class="section-head">
+        <h2 class="section-title"><span class="section-bar"></span>双币隔离速记</h2>
+        <span id="local-detect-badge" class="detect-badge none">只读探测中...</span>
+      </div>
+      <div class="currency-grid">
+        <div class="curr-pill study" id="quick-edit-study" role="button" tabindex="0">
+          <div>
+            <div class="curr-label">🎞️ 学习菲林（大厅速记参考）</div>
+            <div class="curr-value" id="quick-study-val">0</div>
+            <div class="curr-note">仅作学习奖励速记，点击手动维护</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--text-muted);flex-shrink:0;"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+        </div>
+        <div class="curr-pill cash" id="quick-edit-cash" role="button" tabindex="0">
+          <div>
+            <div class="curr-label">💵 真钱保底（手动快捷备忘）</div>
+            <div class="curr-value" id="quick-cash-val">HK$ 0</div>
+            <div class="curr-note">与学习菲林严格隔离，绝不混加</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--text-muted);flex-shrink:0;"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+        </div>
+      </div>
+      <div id="detect-detail-text" style="font-size:11px;font-weight:700;color:var(--text-muted);">数据仅存本机，点击卡片可手动记录大厅速记（存于 filmhub_ 独立键，不修改子工具数据）。</div>
+    </section>
+
+    <!-- Daily Launchpad Checklist -->
+    <section class="panel-card" aria-label="今日启动清单">
+      <div class="section-head">
+        <h2 class="section-title"><span class="section-bar"></span>今日启动清单</h2>
+        <span class="section-hint" id="today-ref-total">今日参考：+0 菲林</span>
+      </div>
+
+      <div class="film-progress-wrap">
+        <div class="film-progress-head">
+          <span id="daily-done-label">完成 0 / 5 项</span>
+          <span id="daily-pct-label">0%</span>
+        </div>
+        <div class="film-track"><div id="daily-fill" class="film-fill"></div></div>
+      </div>
+
+      <div id="checklist-container" class="checklist"></div>
+
+      <div class="launchpad-actions">
+        <span style="font-size:11px;font-weight:700;color:var(--text-muted);">正式结算请进『菲林账本』</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="copy-daily-btn" class="btn btn-primary">复制今日速记</button>
+          <button id="reset-daily-btn" class="btn">重置今日勾选</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Dock -->
+    <section class="dock-grid" aria-label="快捷生态栏">
+      <a id="keep-dock-link" href="https://keep.google.com/" target="_blank" rel="noopener noreferrer" class="dock-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
+          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" />
+        </svg>
+        Google Keep 账本直达
+      </a>
+      <button id="dock-check-btn" class="dock-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ok);">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        部署文件自检
+      </button>
+      <button id="dock-settings-btn" class="dock-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--cash);">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+        </svg>
+        个性化与备份
+      </button>
+    </section>
+
+    <footer class="app-footer">
+      <div class="sprocket-row" style="justify-content:center;margin-bottom:8px;" aria-hidden="true">
+        <span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span>
+      </div>
+      始终从主屏幕图标进入 · 数据仅存本机浏览器 · 每周日记得在各工具内导出 JSON/TSV 备份
+    </footer>
+  </div>
+
+  <!-- Modal: Quick Dual-Currency Edit -->
+  <div id="currency-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 class="modal-title">编辑大厅双币速记</h3>
+        <button class="icon-btn" data-close-modal="currency-modal" style="width:36px;height:36px;">✕</button>
+      </div>
+      <div class="guide-box">仅存于大厅独立键 <code>filmhub_</code> 中，<strong>不会修改</strong>『菲林账本』里的正式记录，双币严格隔离展示。</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="m-study-input">学习菲林累计速记</label>
+          <input id="m-study-input" type="number" inputmode="numeric" placeholder="0" />
+        </div>
+        <div class="field">
+          <label for="m-cash-input">真钱保底备忘 (HK$)</label>
+          <input id="m-cash-input" type="number" inputmode="decimal" placeholder="0" />
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" data-close-modal="currency-modal">取消</button>
+        <button id="save-currency-btn" class="btn btn-primary">保存速记</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: File Check & Home Screen Guide -->
+  <div id="check-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 class="modal-title">部署文件自检 &amp; 上主屏幕指南</h3>
+        <button class="icon-btn" data-close-modal="check-modal" style="width:36px;height:36px;">✕</button>
+      </div>
+      <div class="check-list">
+        <div class="check-row"><span>index.html（本页）</span><span class="status-tag ok">当前运行</span></div>
+        <div class="check-row"><span>ledger.html</span><span id="chk-ledger" class="status-tag">待检测</span></div>
+        <div class="check-row"><span>lexifilm.html</span><span id="chk-lexifilm" class="status-tag">待检测</span></div>
+        <div class="check-row"><span>filmcard.html</span><span id="chk-filmcard" class="status-tag">待检测</span></div>
+      </div>
+      <button id="run-file-check-btn" class="btn btn-primary" style="width:100%;">一键检测同目录文件</button>
+      <div id="check-env-note" class="guide-box">
+        <strong>添加到主屏幕（3步）：</strong><br />
+        • <strong>iPhone Safari：</strong> 打开本页 → 点底部分享按钮 → <strong>添加到主屏幕</strong>（名称建议「菲林大厅」）。<br />
+        • <strong>Android Chrome：</strong> 打开本页 → 点右上角 <code>⋮</code> → <strong>添加到主屏幕 / 安装应用</strong>。<br />
+        • 请把以上 4 个文件放进同一文件夹托管（如 GitHub Pages / Netlify Drop），避免纯本地预览导致无法跨页跳转。
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings & Personalization -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 class="modal-title">个性化设置与备份</h3>
+        <button class="icon-btn" data-close-modal="settings-modal" style="width:36px;height:36px;">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="s-title">大厅标题</label>
+        <input id="s-title" type="text" placeholder="FILMHUB · 菲林学习大厅" />
+      </div>
+      <div class="field">
+        <label for="s-goal">终极 UP 池目标</label>
+        <input id="s-goal" type="text" placeholder="DSE 目标成绩 → 消防员梦想" />
+      </div>
+      <div class="field">
+        <label for="s-season-name">赛季名称</label>
+        <input id="s-season-name" type="text" placeholder="2026.12.23 — 2027.01.16（冲刺渣马 5km）" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="s-start">赛季开始日期</label>
+          <input id="s-start" type="date" />
+        </div>
+        <div class="field">
+          <label for="s-end">目标截止日期</label>
+          <input id="s-end" type="date" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="s-keep">Google Keep 专属链接</label>
+        <input id="s-keep" type="url" placeholder="https://keep.google.com/" />
+      </div>
+
+      <div class="field">
+        <label>UP 主题色（5 款预设）</label>
+        <div class="swatches" id="s-swatches">
+          <button type="button" class="swatch" data-set-accent="yellow" style="background:#f5d000;" title="电击明黄"></button>
+          <button type="button" class="swatch" data-set-accent="cyan" style="background:#00e5c8;" title="以太荧青"></button>
+          <button type="button" class="swatch" data-set-accent="red" style="background:#ff4d4f;color:#fff;" title="烈焰猩红"></button>
+          <button type="button" class="swatch" data-set-accent="purple" style="background:#a855f7;color:#fff;" title="紊乱电紫"></button>
+          <button type="button" class="swatch" data-set-accent="blue" style="background:#38bdf8;" title="霜寒冰蓝"></button>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="s-theme">深浅色外观</label>
+          <select id="s-theme">
+            <option value="dark">深炭灰工业风（默认）</option>
+            <option value="light">明亮清爽浅色</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="s-study-num">学习菲林速记</label>
+          <input id="s-study-num" type="number" inputmode="numeric" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="s-cash-num">真钱保底备忘 (HK$)</label>
+        <input id="s-cash-num" type="number" inputmode="decimal" />
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px solid var(--border);">
+        <button id="export-cfg-btn" type="button" class="btn">导出配置 JSON</button>
+        <label class="btn" style="cursor:pointer;">
+          导入配置 JSON
+          <input id="import-cfg-input" type="file" accept="application/json" style="display:none;" />
+        </label>
+        <button id="reset-cfg-btn" type="button" class="btn btn-danger">恢复默认</button>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" data-close-modal="settings-modal">取消</button>
+        <button id="save-settings-btn" class="btn btn-primary">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Preview Sandbox Info -->
+  <div id="preview-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 class="modal-title">跳转与部署说明</h3>
+        <button class="icon-btn" data-close-modal="preview-modal" style="width:36px;height:36px;">✕</button>
+      </div>
+      <div class="guide-box" id="preview-modal-text"></div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="btn btn-primary" data-close-modal="preview-modal">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORE_KEY = 'filmhub_state_v1';
+
+      var DEFAULT_CONFIG = {
+        hubTitle: 'FILMHUB · 菲林学习大厅',
+        goalText: 'DSE 目标成绩 → 消防员梦想',
+        seasonName: '2026.12.23 — 2027.01.16（冲刺渣马 5km）',
+        seasonStart: '2026-12-23',
+        seasonEnd: '2027-01-16',
+        keepUrl: 'https://keep.google.com/',
+        theme: 'dark',
+        accent: 'yellow',
+        quickStudyFilm: 0,
+        quickCashHKD: 0,
+        lastVisited: { ledger: 0, lexifilm: 0, filmcard: 0 },
+        daily: { date: '', done: {}, runBonus: false }
+      };
+
+      var DAILY_TASKS = [
+        { id: 'morning30', title: '醒后 30 分钟温水/晒太阳/叠被子（不碰游戏短剧）', reward: 20 },
+        { id: 'zh9am', title: '早 9:00 中文 5 题并弄懂错题', reward: 40 },
+        { id: 'enAnki', title: '英文 Anki 清零 + 3 页阅读', reward: 60 },
+        { id: 'workout', title: '力量 5 次 + 30 秒平板 / 当日跑步训练', reward: 20, hasRunBonus: true, runExtra: 40 },
+        { id: 'evening', title: '晚间收尾（练琴5分钟+拉伸10分钟+3件小事+4-7-8呼吸）且 22:00 前停游戏短剧', reward: 40 }
+      ];
+
+      function pad(n) { return String(n).padStart(2, '0'); }
+      function getTodayStr() {
+        var d = new Date();
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+
+      function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return clone(DEFAULT_CONFIG);
+          var parsed = JSON.parse(raw);
+          var merged = clone(DEFAULT_CONFIG);
+          Object.keys(DEFAULT_CONFIG).forEach(function (k) {
+            if (parsed[k] !== undefined && parsed[k] !== null) {
+              merged[k] = parsed[k];
+            }
+          });
+          if (typeof merged.lastVisited !== 'object') merged.lastVisited = { ledger: 0, lexifilm: 0, filmcard: 0 };
+          if (typeof merged.daily !== 'object') merged.daily = { date: '', done: {}, runBonus: false };
+          return merged;
+        } catch (e) {
+          return clone(DEFAULT_CONFIG);
+        }
+      }
+
+      var state = loadState();
+
+      function saveState() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function ensureTodayDaily() {
+        var today = getTodayStr();
+        if (state.daily.date !== today) {
+          state.daily = { date: today, done: {}, runBonus: false };
+          saveState();
+        }
+      }
+
+      function toast(msg, type) {
+        var box = document.getElementById('toast-box');
+        var el = document.createElement('div');
+        el.className = 'toast' + (type ? ' ' + type : '');
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.22s ease';
+          setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+        }, 2300);
+      }
+
+      /* Theme & Accent */
+      function applyAppearance() {
+        document.documentElement.setAttribute('data-theme', state.theme === 'light' ? 'light' : 'dark');
+        var validAccents = ['yellow', 'cyan', 'red', 'purple', 'blue'];
+        var acc = validAccents.indexOf(state.accent) >= 0 ? state.accent : 'yellow';
+        document.documentElement.setAttribute('data-accent', acc);
+        var isLight = state.theme === 'light';
+        document.getElementById('icon-moon').style.display = isLight ? 'block' : 'none';
+        document.getElementById('icon-sun').style.display = isLight ? 'none' : 'block';
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', isLight ? '#f1f3f7' : '#0c0d10');
+      }
+
+      /* Live Clock & Contextual Greeting */
+      function updateClock() {
+        var now = new Date();
+        var hh = now.getHours();
+        var mm = now.getMinutes();
+        var weekNames = ['日', '一', '二', '三', '四', '五', '六'];
+        document.getElementById('live-time').textContent = pad(hh) + ':' + pad(mm);
+        document.getElementById('live-date').textContent =
+          now.getFullYear() + '.' + pad(now.getMonth() + 1) + '.' + pad(now.getDate()) + ' 周' + weekNames[now.getDay()];
+
+        var mins = hh * 60 + mm;
+        var msg = '保持稳态节奏，按计划推进今日委托';
+        if (hh < 8 || (hh === 8 && mm < 30)) {
+          msg = '醒后 30 分钟禁区：温水 / 晒太阳 / 叠被子，先别碰游戏短剧';
+        } else if (mins >= 510 && mins <= 600) {
+          msg = '早 9:00 关键窗口：完成中文 5 题并彻底弄懂错题';
+        } else if (hh >= 12 && hh < 14) {
+          msg = '午间补能：注意喝水、闭目放松，下午继续冲刺';
+        } else if (mins >= 1290) {
+          msg = '22:00 前停游戏短剧，准备练琴 + 拉伸 + 晚间收尾';
+        } else if (hh >= 18) {
+          msg = '晚间冲刺时段：清空 Anki 与今日剩余核心任务';
+        }
+        document.getElementById('live-greeting').textContent = msg;
+      }
+
+      /* Season Countdown */
+      function renderSeason() {
+        document.getElementById('hub-title-el').textContent = state.hubTitle;
+        document.getElementById('season-goal-el').textContent = state.goalText;
+        document.getElementById('season-name-el').textContent = state.seasonName;
+        document.getElementById('keep-dock-link').href = state.keepUrl || 'https://keep.google.com/';
+
+        var now = new Date();
+        var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        var startParts = (state.seasonStart || '2026-12-23').split('-');
+        var endParts = (state.seasonEnd || '2027-01-16').split('-');
+        var startMs = new Date(Number(startParts[0]), Number(startParts[1]) - 1, Number(startParts[2])).getTime();
+        var endMs = new Date(Number(endParts[0]), Number(endParts[1]) - 1, Number(endParts[2])).getTime();
+
+        var daysLeft = Math.ceil((endMs - todayMid) / 86400000);
+        var leftEl = document.getElementById('season-days-left');
+        var labelEl = document.getElementById('season-days-label');
+        if (daysLeft > 0) {
+          leftEl.textContent = String(daysLeft);
+          labelEl.textContent = '距目标日(天)';
+        } else if (daysLeft === 0) {
+          leftEl.textContent = '今日';
+          labelEl.textContent = '决战目标日';
+        } else {
+          leftEl.textContent = '已结束';
+          labelEl.textContent = '可更新下赛季';
+        }
+
+        var pct = 0;
+        if (endMs > startMs) {
+          pct = Math.round(((todayMid - startMs) / (endMs - startMs)) * 100);
+          pct = Math.max(0, Math.min(100, pct));
+        }
+        document.getElementById('season-pct-label').textContent = pct + '%';
+        document.getElementById('season-fill').style.width = pct + '%';
+      }
+
+      /* Last Visited Timestamps */
+      function formatVisitTime(ts) {
+        if (!ts) return '上次访问：尚未记录';
+        var d = new Date(ts);
+        if (isNaN(d.getTime())) return '上次访问：尚未记录';
+        return '上次访问：' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      function renderLastVisited() {
+        document.getElementById('last-ledger').textContent = formatVisitTime(state.lastVisited.ledger);
+        document.getElementById('last-lexifilm').textContent = formatVisitTime(state.lastVisited.lexifilm);
+        document.getElementById('last-filmcard').textContent = formatVisitTime(state.lastVisited.filmcard);
+      }
+
+      /* Read-only localStorage scan (never modifies other apps' keys) */
+      function renderQuickPanel() {
+        document.getElementById('quick-study-val').textContent = Number(state.quickStudyFilm || 0).toLocaleString('zh-CN');
+        document.getElementById('quick-cash-val').textContent = 'HK$ ' + Number(state.quickCashHKD || 0).toLocaleString('zh-CN');
+
+        var found = [];
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i) || '';
+            if (k.indexOf('filmhub_') === 0) continue;
+            if (/ledger|dse_film|lexifilm|filmcard|anki/i.test(k)) {
+              found.push(k);
+            }
+          }
+        } catch (e) {}
+
+        var badge = document.getElementById('local-detect-badge');
+        var detail = document.getElementById('detect-detail-text');
+        if (found.length > 0) {
+          badge.className = 'detect-badge';
+          badge.textContent = '已检测到本机数据';
+          detail.textContent = '只读探测到同源浏览器中已存在 ' + found.length + ' 份子工具数据，大厅绝不会修改或覆盖它们。';
+        } else {
+          badge.className = 'detect-badge none';
+          badge.textContent = '未检测到同源子数据';
+          detail.textContent = '数据仅存本机，点击卡片可手动记录大厅速记（仅存于 filmhub_ 独立键下，不与子工具冲突）。';
+        }
+      }
+
+      /* Daily Launchpad */
+      function getDailyRewardSum() {
+        var sum = 0;
+        DAILY_TASKS.forEach(function (t) {
+          if (state.daily.done[t.id]) {
+            sum += t.reward;
+            if (t.hasRunBonus && state.daily.runBonus) sum += t.runExtra;
+          }
+        });
+        return sum;
+      }
+
+      function renderDaily() {
+        ensureTodayDaily();
+        var box = document.getElementById('checklist-container');
+        box.textContent = '';
+
+        var doneCount = 0;
+        DAILY_TASKS.forEach(function (t) {
+          var isDone = Boolean(state.daily.done[t.id]);
+          if (isDone) doneCount++;
+
+          var row = document.createElement('div');
+          row.className = 'task-item' + (isDone ? ' done' : '');
+          row.setAttribute('role', 'checkbox');
+          row.setAttribute('aria-checked', String(isDone));
+          row.tabIndex = 0;
+
+          var chk = document.createElement('div');
+          chk.className = 'task-check';
+          if (isDone) {
+            chk.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+          }
+
+          var body = document.createElement('div');
+          body.className = 'task-body';
+
+          var title = document.createElement('div');
+          title.className = 'task-title';
+          title.textContent = t.title;
+          body.appendChild(title);
+
+          if (t.hasRunBonus) {
+            var subRow = document.createElement('div');
+            subRow.className = 'task-sub-row';
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'run-toggle-chip' + (state.daily.runBonus ? ' active' : '');
+            chip.textContent = state.daily.runBonus ? '✓ 已含当日跑步训练 (+60)' : '+ 勾选含跑步训练 (切换 +60)';
+            chip.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              state.daily.runBonus = !state.daily.runBonus;
+              saveState();
+              renderDaily();
+            });
+            subRow.appendChild(chip);
+            body.appendChild(subRow);
+          }
+
+          var rew = document.createElement('div');
+          rew.className = 'task-reward';
+          var rVal = t.hasRunBonus && state.daily.runBonus ? (t.reward + t.runExtra) : t.reward;
+          rew.textContent = '+' + rVal;
+
+          row.appendChild(chk);
+          row.appendChild(body);
+          row.appendChild(rew);
+
+          row.addEventListener('click', function () {
+            state.daily.done[t.id] = !state.daily.done[t.id];
+            saveState();
+            renderDaily();
+          });
+          row.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              state.daily.done[t.id] = !state.daily.done[t.id];
+              saveState();
+              renderDaily();
+            }
+          });
+
+          box.appendChild(row);
+        });
+
+        var pct = Math.round((doneCount / DAILY_TASKS.length) * 100);
+        document.getElementById('daily-done-label').textContent = '完成 ' + doneCount + ' / ' + DAILY_TASKS.length + ' 项';
+        document.getElementById('daily-pct-label').textContent = pct + '%';
+        document.getElementById('daily-fill').style.width = pct + '%';
+        document.getElementById('today-ref-total').textContent = '今日参考：+' + getDailyRewardSum() + ' 菲林';
+      }
+
+      /* Modals */
+      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+      function copyText(txt) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            toast('✓ 已复制到剪贴板，可直接粘贴到 Google Keep', 'ok');
+          }).catch(function () { fallbackCopy(txt); });
+        } else {
+          fallbackCopy(txt);
+        }
+      }
+      function fallbackCopy(txt) {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          toast('✓ 已复制到剪贴板，可直接粘贴到 Google Keep', 'ok');
+        } catch (e) {
+          toast('复制失败，请手动选中复制', 'warn');
+        }
+        document.body.removeChild(ta);
+      }
+
+      /* Same-directory HEAD Check */
+      function setStatusTag(id, cls, text) {
+        var el = document.getElementById(id);
+        el.className = 'status-tag' + (cls ? ' ' + cls : '');
+        el.textContent = text;
+      }
+
+      function runFileCheck() {
+        var envNote = document.getElementById('check-env-note');
+        if (location.protocol === 'file:' || !location.protocol.startsWith('http')) {
+          setStatusTag('chk-ledger', 'warn', '本地预览不可探测');
+          setStatusTag('chk-lexifilm', 'warn', '本地预览不可探测');
+          setStatusTag('chk-filmcard', 'warn', '本地预览不可探测');
+          envNote.innerHTML = '<strong>当前处于本地 file:// 或预览沙盒环境：</strong>浏览器安全策略会阻止 HEAD 检测。将 4 个文件放到同一目录并托管到 HTTP/HTTPS（如 GitHub Pages / Netlify Drop）后即可一键检测就绪状态。';
+          toast('本地 file:// 环境无法发起 HEAD 检测', 'warn');
+          return;
+        }
+
+        var targets = [
+          { path: './ledger.html', id: 'chk-ledger' },
+          { path: './lexifilm.html', id: 'chk-lexifilm' },
+          { path: './filmcard.html', id: 'chk-filmcard' }
+        ];
+        targets.forEach(function (t) {
+          setStatusTag(t.id, '', '检测中...');
+          fetch(t.path, { method: 'HEAD', cache: 'no-store' })
+            .then(function (res) {
+              if (res.ok) setStatusTag(t.id, 'ok', '就绪');
+              else setStatusTag(t.id, 'warn', '未找到/路径不符');
+            })
+            .catch(function () {
+              setStatusTag(t.id, 'warn', '未找到/路径不符');
+            });
+        });
+      }
+
+      /* Settings Modal Sync */
+      function openSettings() {
+        document.getElementById('s-title').value = state.hubTitle;
+        document.getElementById('s-goal').value = state.goalText;
+        document.getElementById('s-season-name').value = state.seasonName;
+        document.getElementById('s-start').value = state.seasonStart;
+        document.getElementById('s-end').value = state.seasonEnd;
+        document.getElementById('s-keep').value = state.keepUrl;
+        document.getElementById('s-theme').value = state.theme;
+        document.getElementById('s-study-num').value = state.quickStudyFilm;
+        document.getElementById('s-cash-num').value = state.quickCashHKD;
+        document.querySelectorAll('#s-swatches .swatch').forEach(function (btn) {
+          var isAct = btn.getAttribute('data-set-accent') === state.accent;
+          btn.classList.toggle('active', isAct);
+          btn.textContent = isAct ? '✓' : '';
+        });
+        openModal('settings-modal');
+      }
+
+      /* Bind Events */
+      function bindEvents() {
+        document.getElementById('theme-btn').addEventListener('click', function () {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark';
+          applyAppearance();
+          saveState();
+        });
+
+        document.getElementById('check-btn').addEventListener('click', function () { openModal('check-modal'); });
+        document.getElementById('dock-check-btn').addEventListener('click', function () { openModal('check-modal'); });
+        document.getElementById('run-file-check-btn').addEventListener('click', runFileCheck);
+
+        document.getElementById('settings-btn').addEventListener('click', openSettings);
+        document.getElementById('dock-settings-btn').addEventListener('click', openSettings);
+        document.getElementById('season-edit-btn').addEventListener('click', openSettings);
+
+        /* Record last visited without hijacking normal relative link navigation */
+        document.querySelectorAll('a[data-tool]').forEach(function (a) {
+          a.addEventListener('click', function () {
+            var tool = a.getAttribute('data-tool');
+            state.lastVisited[tool] = Date.now();
+            saveState();
+          });
+        });
+
+        /* Preview explanation modal */
+        document.querySelectorAll('[data-preview-file]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var fname = btn.getAttribute('data-preview-file');
+            document.getElementById('preview-modal-text').innerHTML =
+              '该入口直接指向同目录相对路径 <code>./' + fname + '</code>（同窗口跳转，适配 iOS 主屏幕全屏模式）。<br/><br/>如果在纯在线预览沙盒或 iframe 中点击出现 404，只需将 <strong>index.html、ledger.html、lexifilm.html、filmcard.html</strong> 放入同一个文件夹并部署即可无缝使用。';
+            openModal('preview-modal');
+          });
+        });
+
+        /* Quick Dual-Currency Edit */
+        function openQuickCurrency() {
+          document.getElementById('m-study-input').value = state.quickStudyFilm;
+          document.getElementById('m-cash-input').value = state.quickCashHKD;
+          openModal('currency-modal');
+        }
+        document.getElementById('quick-edit-study').addEventListener('click', openQuickCurrency);
+        document.getElementById('quick-edit-cash').addEventListener('click', openQuickCurrency);
+        document.getElementById('save-currency-btn').addEventListener('click', function () {
+          state.quickStudyFilm = Math.max(0, Number(document.getElementById('m-study-input').value) || 0);
+          state.quickCashHKD = Math.max(0, Number(document.getElementById('m-cash-input').value) || 0);
+          saveState();
+          renderQuickPanel();
+          closeModal('currency-modal');
+          toast('双币速记已更新');
+        });
+
+        /* Daily Launchpad Buttons */
+        document.getElementById('copy-daily-btn').addEventListener('click', function () {
+          var lines = [];
+          lines.push(getTodayStr() + ' | +' + getDailyRewardSum() + ' 学习菲林(大厅速记参考)');
+          DAILY_TASKS.forEach(function (t) {
+            if (state.daily.done[t.id]) {
+              var extra = t.hasRunBonus && state.daily.runBonus ? ' [含跑步 +60]' : '';
+              lines.push('- [x] ' + t.title + extra);
+            }
+          });
+          if (lines.length === 1) lines.push('- 今日尚未勾选项目');
+          lines.push('（正式结算请以『菲林账本』为准）');
+          copyText(lines.join('\n'));
+        });
+
+        document.getElementById('reset-daily-btn').addEventListener('click', function () {
+          state.daily = { date: getTodayStr(), done: {}, runBonus: false };
+          saveState();
+          renderDaily();
+          toast('已重置今日勾选');
+        });
+
+        /* Swatches instant preview */
+        document.querySelectorAll('#s-swatches .swatch').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.accent = btn.getAttribute('data-set-accent');
+            applyAppearance();
+            document.querySelectorAll('#s-swatches .swatch').forEach(function (x) {
+              var isAct = x === btn;
+              x.classList.toggle('active', isAct);
+              x.textContent = isAct ? '✓' : '';
+            });
+          });
+        });
+
+        document.getElementById('save-settings-btn').addEventListener('click', function () {
+          state.hubTitle = document.getElementById('s-title').value.trim() || DEFAULT_CONFIG.hubTitle;
+          state.goalText = document.getElementById('s-goal').value.trim() || DEFAULT_CONFIG.goalText;
+          state.seasonName = document.getElementById('s-season-name').value.trim() || DEFAULT_CONFIG.seasonName;
+          state.seasonStart = document.getElementById('s-start').value || DEFAULT_CONFIG.seasonStart;
+          state.seasonEnd = document.getElementById('s-end').value || DEFAULT_CONFIG.seasonEnd;
+          state.keepUrl = document.getElementById('s-keep').value.trim() || 'https://keep.google.com/';
+          state.theme = document.getElementById('s-theme').value === 'light' ? 'light' : 'dark';
+          state.quickStudyFilm = Math.max(0, Number(document.getElementById('s-study-num').value) || 0);
+          state.quickCashHKD = Math.max(0, Number(document.getElementById('s-cash-num').value) || 0);
+          saveState();
+          applyAppearance();
+          renderSeason();
+          renderQuickPanel();
+          closeModal('settings-modal');
+          toast('个性化设置已保存', 'ok');
+        });
+
+        /* Export / Import / Reset Hub Config */
+        document.getElementById('export-cfg-btn').addEventListener('click', function () {
+          var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'filmhub_config_' + getTodayStr() + '.json';
+          a.click();
+          toast('已导出大厅配置 JSON');
+        });
+
+        document.getElementById('import-cfg-input').addEventListener('change', function (e) {
+          var f = e.target.files[0];
+          if (!f) return;
+          var r = new FileReader();
+          r.onload = function () {
+            try {
+              var obj = JSON.parse(r.result);
+              state = Object.assign(clone(DEFAULT_CONFIG), obj);
+              saveState();
+              applyAppearance();
+              renderSeason();
+              renderLastVisited();
+              renderQuickPanel();
+              renderDaily();
+              closeModal('settings-modal');
+              toast('配置导入成功', 'ok');
+            } catch (err) {
+              toast('JSON 格式无效', 'warn');
+            }
+          };
+          r.readAsText(f);
+          e.target.value = '';
+        });
+
+        document.getElementById('reset-cfg-btn').addEventListener('click', function () {
+          state = clone(DEFAULT_CONFIG);
+          saveState();
+          applyAppearance();
+          renderSeason();
+          renderLastVisited();
+          renderQuickPanel();
+          renderDaily();
+          closeModal('settings-modal');
+          toast('已恢复默认大厅设置');
+        });
+
+        /* Close modal handlers */
+        document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+          btn.addEventListener('click', function () { closeModal(btn.getAttribute('data-close-modal')); });
+        });
+        document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+          bd.addEventListener('click', function (ev) {
+            if (ev.target === bd) bd.classList.remove('open');
+          });
+        });
+      }
+
+      /* Init */
+      applyAppearance();
+      updateClock();
+      setInterval(updateClock, 15000);
+      renderSeason();
+      renderLastVisited();
+      renderQuickPanel();
+      renderDaily();
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
