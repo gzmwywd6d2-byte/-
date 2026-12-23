@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DSE FilmCard · 全科 Anki 记忆工坊</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface2: #f8fafc;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --yellow: #f4d000;
+      --yellow-ink: #0f1115;
+    }
+    html.dark {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface2: #1e222b;
+      --border: #2a2f3a;
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .surface { background-color: var(--surface); border-color: var(--border); }
+    .surface2 { background-color: var(--surface2); border-color: var(--border); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Industrial ZZZ diagonal stripe */
+    .zzz-stripe {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(244, 208, 0, 0.16),
+        rgba(244, 208, 0, 0.16) 8px,
+        transparent 8px,
+        transparent 16px
+      );
+    }
+
+    /* 3D Card Flip */
+    .flip-scene { perspective: 1200px; }
+    .flip-card {
+      position: relative;
+      width: 100%;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card.is-flipped { transform: rotateY(180deg); }
+    .flip-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Cloze pills */
+    .cloze-blank {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 10px;
+      margin: 0 2px;
+      border-radius: 6px;
+      background: rgba(244, 208, 0, 0.18);
+      border: 1px dashed #f4d000;
+      color: #f4d000;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    html:not(.dark) .cloze-blank {
+      color: #a16207;
+      border-color: #ca8a04;
+      background: rgba(244, 208, 0, 0.25);
+    }
+    .cloze-answer {
+      display: inline-block;
+      padding: 0 6px;
+      margin: 0 1px;
+      border-radius: 5px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      font-weight: 800;
+      border-bottom: 2px solid #10b981;
+    }
+    html:not(.dark) .cloze-answer {
+      color: #047857;
+    }
+
+    @keyframes popUp {
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .anim-pop { animation: popUp 0.2s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 15px; height: 15px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    .touch-btn { min-height: 44px; }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10 transition-colors duration-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-40 bg-[#14171d]/95 backdrop-blur text-white border-b border-[#2a2f3a] shadow-lg">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#f4d000] text-[#0f1115] flex items-center justify-center shrink-0 font-black shadow">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2 12h20"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-black tracking-tight truncate">DSE FilmCard · 全科 Anki 工坊</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-[#2a2f3a]">不含英文 · 6科</span>
+          </div>
+          <p class="text-[11px] text-zinc-400 truncate">中文 · 数学 · 中史 · 历史 · 地理 · 公社 ｜ SM-2 间隔重复</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="hdr-streak-btn" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e222b] border border-[#2a2f3a] text-xs font-extrabold text-amber-400 tabular-nums" title="连续学习天数">
+          🔥 <span id="hdr-streak-val">0</span>天
+        </button>
+        <button id="hdr-film-btn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#f4d000] text-[#0f1115] text-xs font-black tabular-nums shadow active:scale-95 transition" title="查看学习菲林账本">
+          🎞️ <span id="hdr-film-val">0</span>
+        </button>
+        <button id="theme-toggle-btn" class="w-9 h-9 rounded-lg bg-[#1e222b] hover:bg-zinc-700 border border-[#2a2f3a] flex items-center justify-center text-zinc-200 transition active:scale-95" title="切换深色/浅色主题">
+          <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="zzz-stripe h-1 w-full"></div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+
+    <!-- Desktop Top Navigation Tabs -->
+    <nav class="hidden md:flex items-center gap-1.5 surface border rounded-2xl p-1.5 shadow-sm">
+      <button data-tab="decks" class="dnav-btn flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition">🗂 牌组 (Decks)</button>
+      <button data-tab="review" class="dnav-btn flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition">🧠 复习 (Review)</button>
+      <button data-tab="cards" class="dnav-btn flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition">✍️ 制卡 / 词库 (Cards)</button>
+      <button data-tab="stats" class="dnav-btn flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition">📊 统计 / 同步 (Stats)</button>
+    </nav>
+
+    <!-- =================== TAB 1: 牌组 (Decks) =================== -->
+    <section id="tab-decks" class="tab-panel space-y-4 anim-pop">
+      <!-- Film Progress & Today Overview Banner -->
+      <div class="surface border rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">今日学习进度 &amp; 学习菲林（严格隔离 HK$ 现金）</div>
+            <div class="flex flex-wrap items-baseline gap-3 mt-1 tabular-nums">
+              <div class="text-2xl font-black text-[#f4d000]">+<span id="deck-today-film">0</span> <span class="text-xs font-bold text-zinc-400">今日菲林</span></div>
+              <div class="text-sm font-black text-zinc-500 dark:text-zinc-300">累计总产 <span id="deck-total-film">0</span></div>
+              <div class="text-sm font-bold text-emerald-500">已复习 <span id="deck-today-rev">0</span> 张</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="copy-keep-btn-top" class="touch-btn px-3.5 py-2 rounded-xl surface2 border text-xs font-black hover:border-[#f4d000] transition active:scale-95">📋 复制今日 Keep 流水</button>
+            <button id="start-interleaved-btn" class="touch-btn px-4 py-2 rounded-xl bg-[#f4d000] text-[#0f1115] text-xs font-black shadow hover:brightness-95 transition active:scale-95">⚡ 跨科穿插混刷</button>
+          </div>
+        </div>
+
+        <!-- 160 / 1600 Progress Bar -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px] font-bold text-zinc-500 dark:text-zinc-400 tabular-nums">
+            <span id="film-goal-label">单抽进度 (160 菲林 = 1 抽)</span>
+            <span id="film-bar-ratio">0 / 160</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-zinc-200 dark:bg-[#0f1115] overflow-hidden border border-zinc-300 dark:border-[#2a2f3a]">
+            <div id="film-progress-fill" class="h-full bg-gradient-to-r from-[#f4d000] to-amber-400 transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Quick Cram & Add Subject Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="start-cram-starred-btn" class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-black">⭐ 考前突击标星卡 (<span id="starred-count">0</span>)</button>
+            <select id="interleaved-limit-select" class="px-2.5 py-1.5 rounded-lg surface2 border text-xs font-bold">
+              <option value="15">混刷上限 15 张</option>
+              <option value="20" selected>混刷上限 20 张</option>
+              <option value="30">混刷上限 30 张</option>
+            </select>
+          </div>
+          <button id="add-subject-btn" class="px-3 py-1.5 rounded-lg surface2 border text-xs font-bold hover:border-[#f4d000] transition">+ 新增自定义科目</button>
+        </div>
+      </div>
+
+      <!-- 6 Non-English Subjects Grid -->
+      <div id="decks-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- =================== TAB 2: 复习 (Review) =================== -->
+    <section id="tab-review" class="tab-panel hidden space-y-3 anim-pop">
+      <!-- Review Top Bar -->
+      <div class="surface border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="rev-mode-badge" class="px-2.5 py-1 rounded-lg bg-[#f4d000] text-[#0f1115] text-[11px] font-black shrink-0">跨科混刷</span>
+          <span id="rev-queue-info" class="text-xs font-bold text-zinc-500 dark:text-zinc-400 tabular-nums truncate">剩余 0 张</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="rev-undo-btn" class="px-3 py-1.5 rounded-lg surface2 border text-xs font-bold disabled:opacity-40" disabled>↩ 撤销 (Z)</button>
+          <button id="rev-star-btn" class="px-2.5 py-1.5 rounded-lg surface2 border text-xs font-bold" title="标星/取消 (S)">☆</button>
+          <button id="rev-exit-btn" class="px-2.5 py-1.5 rounded-lg surface2 border text-xs font-bold">返回牌组</button>
+        </div>
+      </div>
+
+      <!-- Flashcard Area -->
+      <div id="review-stage" class="space-y-3"></div>
+
+      <!-- Keyboard hint -->
+      <div class="hidden md:flex justify-center gap-4 text-[11px] text-zinc-500">
+        <span><kbd class="px-1.5 py-0.5 rounded surface2 border font-mono font-bold">Space</kbd> 翻转</span>
+        <span><kbd class="px-1.5 py-0.5 rounded surface2 border font-mono font-bold">1–4</kbd> 重来/困难/良好/简单</span>
+        <span><kbd class="px-1.5 py-0.5 rounded surface2 border font-mono font-bold">Z</kbd> 撤销</span>
+        <span><kbd class="px-1.5 py-0.5 rounded surface2 border font-mono font-bold">S</kbd> 标星</span>
+      </div>
+    </section>
+
+    <!-- =================== TAB 3: 制卡 / 词库 (Cards) =================== -->
+    <section id="tab-cards" class="tab-panel hidden space-y-3 anim-pop">
+      <!-- Action Toolbar -->
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-black">制卡与卡片库 (<span id="cards-total-cnt">0</span> 张)</h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="open-new-card-btn" class="touch-btn px-3.5 py-2 rounded-xl bg-[#f4d000] text-[#0f1115] text-xs font-black shadow">+ 新建卡片</button>
+            <button id="toggle-ai-panel-btn" class="touch-btn px-3 py-2 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/40 text-xs font-black">✨ AI 一键制卡</button>
+            <button id="open-tsv-import-btn" class="touch-btn px-3 py-2 rounded-xl surface2 border text-xs font-bold">↑ 导入 TSV</button>
+            <button id="export-tsv-btn" class="touch-btn px-3 py-2 rounded-xl surface2 border text-xs font-bold">↓ 导出 TSV</button>
+          </div>
+        </div>
+
+        <!-- Collapsible AI Card Generator Drawer -->
+        <div id="ai-gen-panel" class="hidden p-3.5 rounded-xl surface2 border border-purple-500/40 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-black text-purple-400">✨ AI 一键制卡（需联网，生成 3–5 张可勾选导入）</div>
+            <button id="close-ai-panel-btn" class="text-xs font-bold text-zinc-400 hover:text-white">收起</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="ai-gen-subject" class="px-3 py-2 rounded-lg surface border text-xs font-bold"></select>
+            <select id="ai-gen-type" class="px-3 py-2 rounded-lg surface border text-xs font-bold">
+              <option value="cloze">填空挖空 (Cloze)</option>
+              <option value="qa">标准问答 (Q&amp;A)</option>
+              <option value="mistake">错题/步骤卡</option>
+            </select>
+          </div>
+          <textarea id="ai-gen-input" rows="3" placeholder="粘贴课本段落、Marking Scheme 得分点或错题描述..." class="w-full p-2.5 rounded-lg surface border text-xs"></textarea>
+          <button id="ai-gen-run-btn" class="w-full py-2.5 rounded-xl bg-purple-500 text-white text-xs font-black flex items-center justify-center gap-2">生成候选卡片</button>
+          <div id="ai-gen-preview" class="hidden space-y-2 pt-2 border-t border-zinc-700/40"></div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="cards-search" type="text" placeholder="搜索正面 / 背面 / 标签..." class="px-3 py-2 rounded-xl surface2 border text-xs" />
+          <select id="cards-filter-subject" class="px-3 py-2 rounded-xl surface2 border text-xs font-bold"></select>
+          <select id="cards-filter-status" class="px-3 py-2 rounded-xl surface2 border text-xs font-bold">
+            <option value="all">全部状态</option>
+            <option value="new">新卡 (New)</option>
+            <option value="learning">学习中 (Learning)</option>
+            <option value="review">待复习 (Due)</option>
+            <option value="mastered">已掌握 (≥14天)</option>
+            <option value="starred">已标星 ⭐</option>
+            <option value="suspended">已暂停</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="cards-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- =================== TAB 4: 统计 / 同步 (Stats) =================== -->
+    <section id="tab-stats" class="tab-panel hidden space-y-4 anim-pop">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="surface border rounded-2xl p-3.5"><div class="text-[11px] font-bold text-zinc-500">今日已复习</div><div id="st-today-rev" class="text-2xl font-black tabular-nums mt-0.5">0</div></div>
+        <div class="surface border rounded-2xl p-3.5"><div class="text-[11px] font-bold text-zinc-500">今日留存率</div><div id="st-retention" class="text-2xl font-black text-emerald-500 tabular-nums mt-0.5">--</div></div>
+        <div class="surface border rounded-2xl p-3.5"><div class="text-[11px] font-bold text-zinc-500">已掌握 (≥14天)</div><div id="st-mastered" class="text-2xl font-black text-sky-400 tabular-nums mt-0.5">0</div></div>
+        <div class="surface border rounded-2xl p-3.5"><div class="text-[11px] font-bold text-zinc-500">累计总菲林</div><div id="st-total-film" class="text-2xl font-black text-[#f4d000] tabular-nums mt-0.5">0</div></div>
+      </div>
+
+      <!-- Inline SVG Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="surface border rounded-2xl p-4 space-y-2">
+          <h3 class="text-sm font-black">近 14 天每日复习量</h3>
+          <div id="svg-14d-chart" class="w-full h-44"></div>
+        </div>
+        <div class="surface border rounded-2xl p-4 space-y-2">
+          <h3 class="text-sm font-black">未来 7 天到期预测 (SM-2)</h3>
+          <div id="svg-forecast-chart" class="w-full h-44"></div>
+        </div>
+      </div>
+
+      <!-- Subject Mastery Bars -->
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-black">6 科掌握度与到期分布</h3>
+        <div id="subject-mastery-bars" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Keep Ledger Export & Film Settings -->
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-black">🎞️ 学习菲林规则 &amp; Keep 流水导出</h3>
+          <button id="copy-keep-btn-stats" class="px-3.5 py-2 rounded-xl bg-[#f4d000] text-[#0f1115] text-xs font-black">📋 复制今日 Keep 流水</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <label class="block text-[10px] font-bold text-zinc-500 mb-1">良好/简单 (+菲林)</label>
+            <input id="set-film-good" type="number" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface2 border font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-zinc-500 mb-1">每日目标奖励</label>
+            <input id="set-film-daily" type="number" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface2 border font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-zinc-500 mb-1">Day 1/3 提取加成</label>
+            <input id="set-film-m13" type="number" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface2 border font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-zinc-500 mb-1">Day 7+ 里程碑加成</label>
+            <input id="set-film-m7" type="number" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface2 border font-bold tabular-nums" />
+          </div>
+        </div>
+        <button id="save-settings-btn" class="px-4 py-2 rounded-xl bg-[#f4d000] text-[#0f1115] text-xs font-black">保存奖励参数</button>
+      </div>
+
+      <!-- Data Backup & Reset -->
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-black">💾 数据备份与管理（100% 本地离线存储）</h3>
+        <div class="flex flex-wrap gap-2">
+          <button id="export-json-btn" class="px-3.5 py-2 rounded-xl surface2 border text-xs font-bold">↓ 导出 JSON 完整备份</button>
+          <label class="px-3.5 py-2 rounded-xl surface2 border text-xs font-bold cursor-pointer">
+            ↑ 恢复 JSON 备份
+            <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+          </label>
+          <button id="clear-sample-btn" class="px-3.5 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-bold">清空示例卡</button>
+          <button id="reset-all-btn" class="px-3.5 py-2 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/30 text-xs font-bold">重置全部演示数据</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#14171d]/95 backdrop-blur border-t border-[#2a2f3a] px-2 py-1.5 flex items-center justify-around">
+    <button data-tab="decks" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>🗂</span><span>牌组</span></button>
+    <button data-tab="review" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>🧠</span><span>复习</span></button>
+    <button data-tab="cards" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>✍️</span><span>制卡</span></button>
+    <button data-tab="stats" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>📊</span><span>统计</span></button>
+  </nav>
+
+  <!-- Generic Modal (Card Editor, Subject Editor, TSV Import, Confirm) -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="surface border w-full max-w-lg rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto space-y-3 anim-pop">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-black">弹窗</h3>
+        <button id="modal-close" class="w-8 h-8 rounded-lg surface2 border text-zinc-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="modal-body" class="space-y-2.5 text-xs"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl surface2 border text-xs font-bold">取消</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl bg-[#f4d000] text-[#0f1115] text-xs font-black">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       DSE FilmCard · 全科 Anki 记忆工坊 — 核心引擎 (SM-2 + LocalStorage)
+       ===================================================================== */
+    const STORAGE_KEY = 'dse_filmcard_v1';
+    const TODAY = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
+
+    const DEFAULT_SUBJECTS = [
+      { id: 'chinese', name: '中文', fullName: '中国语文', desc: '文言虚实词、范文、修辞与早9点错题', color: '#f59e0b', icon: '📜', dailyTarget: 10 },
+      { id: 'math', name: '数学', fullName: '核心数学', desc: '公式定理、高频错题步骤与避坑口诀', color: '#38bdf8', icon: '📐', dailyTarget: 10 },
+      { id: 'chihist', name: '中史', fullName: '中国历史', desc: '朝代脉络、事件因果、制度与评价', color: '#ef4444', icon: '🏯', dailyTarget: 8 },
+      { id: 'history', name: '历史', fullName: '世界历史', desc: '20世纪国际关系、冷战与 DBQ 得分角度', color: '#a855f7', icon: '🌍', dailyTarget: 8 },
+      { id: 'geog', name: '地理', fullName: '地理', desc: '成因机制、地形气候、案例与管理策略', color: '#10b981', icon: '🌋', dailyTarget: 8 },
+      { id: 'csd', name: '公社', fullName: '公民与社会发展', desc: '一国两制、国安、可持续发展框架', color: '#ec4899', icon: '🏛️', dailyTarget: 8 }
+    ];
+
+    // 24 Accurate Preloaded HKDSE Starter Cards (4 per Subject)
+    const STARTER_CARDS = [
+      // 中文 (4)
+      { id: 'sc_zh1', subjectId: 'chinese', type: 'cloze', front: '文言虚词「之」三大常见用法：\n① 代词：指代{{c1::人、事或物}}\n② 助词：作「{{c1::的}}」解（如：水陆草木之花）\n③ 动词：作「{{c1::往、到……去}}」解（如：送孟浩然之广陵）', back: '先看位置再定性：动词后多为代词；名词前多为「的」；地点名词前多为动词「往/到」。', extra: 'Marking Scheme 提示：DSE Paper 1 文言译词须按语境作答，切忌只背单一意思。', anglePrompt: '请辨析「予独爱莲之出淤泥而不染」中的「之」属于哪一种用法？（答：主谓之间取消句子独立性，不译）', mistakeTag: '', tags: ['示例', '文言虚词'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_zh2', subjectId: 'chinese', type: 'qa', front: '修辞辨析：「借代」与「借喻」最核心的区别是什么？', back: '• **借代**：本体与借体存在**相关性**（如：以「红领巾」代少先队员，以「帆」代船），**不能**改成「像……」\n• **借喻**：本体与喻体存在**相似性**（如：说「他是猛虎」），**可以**还原成明喻「他像猛虎一样」。', extra: '避坑口诀：「相关借代，相似借喻；能加像字就是喻。」', anglePrompt: '「何以解忧，唯有杜康」属于借代还是借喻？为什么？', mistakeTag: '', tags: ['示例', '修辞'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_zh3', subjectId: 'chinese', type: 'qa', front: '文言特殊句式：如何快速识别「宾语前置 / 倒装句」？', back: '常见 3 大标志：\n1. **否定句**中代词作宾语：如「忌不我信」→ 不信我\n2. **疑问句**中疑问代词作宾语：如「何陋之有」→ 有何陋\n3. **「之 / 是」**提宾结构：如「惟利是图」→ 惟图利', extra: '翻译时必须还原成现代汉语的「主—谓—宾」顺序才能拿全分。', anglePrompt: '把「莫我肯顾」还原为正常语序并翻译成白话。', mistakeTag: '', tags: ['示例', '句式'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_zh4', subjectId: 'chinese', type: 'mistake', front: '【早9点5题错题】古文实词语境推断：遇陌生词「走」或「涕」时易错点是什么？', back: 'Step 1：警惕**古今异义**（「走」= 跑；「涕」= 眼泪，而非鼻涕；「妻子」= 妻子和儿女）\nStep 2：用**对偶/对称句式**猜词义（前后位置相同的词通常词性、意思相近或相反）\nStep 3：代入整句读通顺度验证。', extra: '避坑口诀：逢熟词多长个心眼，古今异义是 DSE 高频扣分点！', anglePrompt: '「老妻寄异县，十口隔风雪」中的「走」若换成「奔走」，古今义有何不同？', mistakeTag: '概念混淆', tags: ['示例', '#早9点5题'], starred: true, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+
+      // 数学 (4)
+      { id: 'sc_ma1', subjectId: 'math', type: 'cloze', front: '二次方程 ax² + bx + c = 0 的判别式：\nΔ = {{c1::b² − 4ac}}\n• Δ > 0：{{c1::两个不等实根}}\n• Δ = 0：{{c1::一个重实根 (两个相等实根)}}\n• Δ < 0：{{c1::无实根}}', back: '画图理解：Δ 决定抛物线 y = ax² + bx + c 与 x 轴的交点个数（2 / 1 / 0）。', extra: 'Marking Scheme：写明「Since Δ ≥ 0」后再解不等式，注意负号变向！', anglePrompt: '若抛物线「恒在 x 轴上方」，除了 Δ < 0 还需要满足什么条件？（答：a > 0）', mistakeTag: '', tags: ['示例', '二次方程'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ma2', subjectId: 'math', type: 'mistake', front: '解任意三角形：何时用「正弦公式」，何时用「余弦公式」？最易错在哪？', back: '• **正弦公式** (a/sinA = b/sinB)：已知「两角一边」或「两边及其中一边对角」\n• **余弦公式** (c² = a² + b² − 2ab cosC)：已知「三边 (SSS)」或「两边及其夹角 (SAS)」\n\n⚠️ **避坑**：用正弦公式求角时，可能出现**钝角解 (180° − θ)**（两解陷阱）！', extra: '避坑口诀：「知夹角或三边用余弦，求角警惕钝角双解。」', anglePrompt: '已知 △ABC 中 a=5, b=8, ∠C=60°，第一步应该用哪个公式求 c？', mistakeTag: '审题偏差', tags: ['示例', '三角学'], starred: true, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ma3', subjectId: 'math', type: 'cloze', front: '核心对数定律 (a, b > 0)：\n① log(ab) = {{c1::log a + log b}}\n② log(a/b) = {{c1::log a − log b}}\n③ log(aⁿ) = {{c1::n · log a}}', back: '换底公式：log_a(b) = log(b) / log(a)。真数必须大于 0。', extra: '常见陷阱：log(a + b) 绝不等于 log a + log b！', anglePrompt: '如何把 2^(x+1) = 10 化成用 log 表示 x 的式子？', mistakeTag: '', tags: ['示例', '对数'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ma4', subjectId: 'math', type: 'qa', front: '等差数列 (AS) 的通项公式 T(n) 与前 n 项和公式 S(n) 是什么？', back: '• 通项：**T(n) = a + (n − 1)d**\n• 前 n 项和：**S(n) = (n/2)[2a + (n − 1)d] = (n/2)(a + l)**\n（a = 首项，d = 公差，l = 末项）', extra: '记得检查题目问的是「第 n 项 T(n)」还是「前 n 项总和 S(n)」。', anglePrompt: '已知 T(5)=14, T(8)=23，求公差 d。（答：(23-14)/3 = 3）', mistakeTag: '', tags: ['示例', '数列'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+
+      // 中史 (4)
+      { id: 'sc_ch1', subjectId: 'chihist', type: 'cloze', front: '商鞅变法核心措施：\n① 经济：废除{{c1::井田制}}，允许土地买卖，{{c1::重农抑商}}\n② 军事：奖励{{c1::军功}}（按首级授爵），废除世卿世禄\n③ 地方：推行{{c1::县制}}，由国君直接任免官吏', back: '影响：使秦国实现富国强兵，为日后秦始皇统一六国奠定基础。', extra: '评价角度：正面（富国强兵、确立郡县中央集权）+ 局限（严刑峻法，激化社会矛盾）。', anglePrompt: '为什么说奖励军功打击了旧贵族的利益？', mistakeTag: '', tags: ['示例', '秦汉'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ch2', subjectId: 'chihist', type: 'qa', front: '隋唐「三省六部制」中三省如何分工与制衡？', back: '• **中书省**：负责草拟诏令（决策）\n• **门下省**：负责审核封驳（审议）\n• **尚书省**：下辖吏、户、礼、兵、刑、工六部，负责执行政令（执行）', extra: '意义：分工明确提高行政效率，分割相权从而加强皇权。', anglePrompt: '如果皇帝的诏令不合规范，哪一个省有权「封驳」退回？', mistakeTag: '', tags: ['示例', '隋唐'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ch3', subjectId: 'chihist', type: 'qa', front: '论述「辛亥革命」的历史意义与局限性（各答 2 点）。', back: '**意义**：\n1. 推翻清朝统治，结束两千多年君主专制政体\n2. 建立中华民国，使民主共和观念深入人心\n\n**局限**：\n1. 未能彻底清除封建势力与军阀割据\n2. 革命成果被袁世凯窃取，未能改变中国半殖民地社会性质', extra: 'DSE 论述题必用「正反两面」结构才能进高分段。', anglePrompt: '若题目问「辛亥革命是否完全成功？」，你的立场句会怎么写？', mistakeTag: '', tags: ['示例', '近现代'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ch4', subjectId: 'chihist', type: 'cloze', front: '1978 年改革开放初期三大亮点：\n① 农村推行{{c1::家庭联产承包责任制}}（包产到户）\n② 设立四大经济特区：{{c1::深圳、珠海、汕头、厦门}}\n③ 提出{{c1::「以经济建设为中心」}}的战略转移', back: '极大解放了生产力，推动中国经济高速增长与对外接轨。', extra: '常见考点：对比改革开放前后农村生产关系的转变。', anglePrompt: '为什么首批经济特区都选在广东和福建沿海？', mistakeTag: '', tags: ['示例', '当代中国'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+
+      // 历史 (4)
+      { id: 'sc_hi1', subjectId: 'history', type: 'cloze', front: '1919 年《凡尔赛条约》打击德国的四大核心条款：\n① 军事：陆军限于{{c1::10 万人}}，莱茵区非军事化\n② 赔款：承担巨额战争赔款（{{c1::1320 亿金马克}}）\n③ 领土：割让阿尔萨斯-洛林给法国，失去全部{{c1::海外殖民地}}\n④ 罪责：{{c1::战争罪责条款}}（第231条，独揽战争责任）', back: '后果：激起德国强烈民族复仇情绪，为纳粹党与希特勒上台埋下伏笔。', extra: '记忆口诀：「军、赔、地、罪」四字诀。', anglePrompt: '为什么德国人称《凡尔赛条约》为「强加的和平 (Diktat)」？', mistakeTag: '', tags: ['示例', '一战'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_hi2', subjectId: 'history', type: 'qa', front: '冷战起源的三大史学观点（正统 / 修正 / 后修正）各怪罪谁？', back: '• **正统派 (Orthodox)**：主要归咎**苏联**在东欧扩张，美国只是防御回应。\n• **修正派 (Revisionist)**：批评**美国**推行经济帝国主义与核威慑，挑起紧张。\n• **后修正派 (Post-revisionist)**：强调**双方误解与安全困境**共同导致冷战。', extra: 'DSE Paper 2 论述冷战起源时，引用史学视角能显著提升分析深度。', anglePrompt: '若要反驳「苏联应对冷战负全责」，你会用哪一派论点与史实？', mistakeTag: '', tags: ['示例', '冷战'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_hi3', subjectId: 'history', type: 'qa', front: '1962 年「古巴导弹危机」对美苏关系有何转折意义？', back: '1. 危机将世界推向核战边缘，促使美苏转向**缓和 (Détente)**\n2. 1963 年建立美苏**「热线电话」**防误判\n3. 同年签署《部分禁止核试验条约》，开启军备控制谈判', extra: '避坑：它并非冷战结束，而是「对抗中有对话」的转折点。', anglePrompt: '古巴导弹危机中，肯尼迪选择了「海上封锁」而非空袭，好处是什么？', mistakeTag: '', tags: ['示例', '冷战'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_hi4', subjectId: 'history', type: 'mistake', front: '【DBQ 史料题作答框架】评价一则史料的「有用性 / 局限性」时，必须写哪 3 层？', back: '1. **内容价值**：直接引用史料句子，说明它反映了哪些核心历史事实\n2. **出处与立场 (Provenance)**：作者身份、写作时间、受众与政治目的 → 是否存在**偏见 (bias)** 或**事后美化**\n3. **跨史料印证**：结合另一则史料或**自身历史知识**指出它**遗漏**了什么重要层面', extra: '避坑口诀：只写「因为是二手史料所以不可靠」拿不到高分，必须结合具体立场！', anglePrompt: '一份 1938 年英国报纸的社论，对研究「绥靖政策」有什么有用性和局限性？', mistakeTag: '漏写得分点', tags: ['示例', 'DBQ'], starred: true, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+
+      // 地理 (4)
+      { id: 'sc_ge1', subjectId: 'geog', type: 'cloze', front: '河流侵蚀的四大作用：\n① {{c1::水力作用 (Hydraulic action)}}：水流冲力撞击河岸\n② {{c1::磨蚀作用 (Abrasion)}}：泥沙石块摩擦撞击河床\n③ {{c1::磨圆作用 (Attrition)}}：石块互相碰撞变小变圆\n④ {{c1::溶蚀作用 (Solution)}}：可溶性岩石被河水溶解', back: '上游以下蚀为主形成 **V 形谷 / 瀑布**；下游以侧蚀与沉积为主形成 **曲流 / 牛轭湖 / 三角洲**。', extra: '答题须写清「过程 + 所需条件 + 最终地貌」。', anglePrompt: '瀑布不断向后退缩（溯源侵蚀），最终会形成什么地貌？（答：峡谷 Gorge）', mistakeTag: '', tags: ['示例', '河流'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ge2', subjectId: 'geog', type: 'qa', front: '简述「城市热岛效应」的 3 个主要成因及 2 个缓解措施。', back: '**成因**：\n1. 石屎/沥青表面**吸热快、散热慢**，比热容低\n2. 交通、空调、工业排放大量**人为废热**\n3. 高楼密集阻碍**通风散热**，绿地少蒸发降温弱\n\n**缓解**：立体绿化/城市公园、打造**通风廊道**、推广节能建筑与低碳交通。', extra: '香港实例：启德发展区预留通风廊道、屋顶绿化。', anglePrompt: '为什么城市热岛效应在「夜晚」通常比「白天」更明显？', mistakeTag: '', tags: ['示例', '城市'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ge3', subjectId: 'geog', type: 'cloze', front: '聚合板块边界（挤压）典型地貌：\n• 洋壳 + 陆壳：洋壳密度大而{{c1::俯冲 (subduct)}} → 形成{{c1::海沟}}、火山弧与地震\n• 陆壳 + 陆壳：双方密度相近猛烈碰撞 → 隆起形成{{c1::褶皱山脉}}（如喜马拉雅山），少火山多地震', back: '背熟「密度差 → 俯冲 vs 碰撞 → 熔融成岩浆」的因果链条。', extra: 'Marking Scheme 必给分关键词：dense oceanic plate, subduction zone, compressional force。', anglePrompt: '为什么喜马拉雅山脉地区地震频发，却几乎没有活火山？', mistakeTag: '', tags: ['示例', '板块'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_ge4', subjectId: 'geog', type: 'qa', front: '评估热带雨林「可持续发展管理策略」可从哪两个大方向举出例子？', back: '1. **限制破坏/保护区**：划定国家公园、严打非法伐木、实行生态认证（如 FSC）\n2. **可持续利用与替代生计**：发展**生态旅游 (Ecotourism)**、选择性伐木+人工造林、帮助原住民发展可持续农业', extra: '评估题记得写「局限性」：发展中国家资金不足、监管困难、短期经济利益冲突。', anglePrompt: '对比「全面禁止开发」与「发展生态旅游」，哪一个在巴西等国家更容易长期执行？', mistakeTag: '', tags: ['示例', '雨林'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+
+      // 公社 (4)
+      { id: 'sc_cs1', subjectId: 'csd', type: 'cloze', front: '「一国两制」核心宪制基础：\n• {{c1::「一国」}}是实行「两制」的前提和基础\n• 香港特别行政区依据国家{{c1::《宪法》}}和{{c1::《基本法》}}成立，享有高度自治权\n• 香港原有资本主义制度和生活方式{{c1::五十年不变}}', back: '必须清晰区分：中央拥有「全面管治权」，特区行使「高度自治权」（授权而非固有）。', extra: '公社必背准确表述，避免出现概念混淆。', anglePrompt: '为什么说维护国家主权、安全、发展利益是「一国两制」的最高原则？', mistakeTag: '', tags: ['示例', '一国两制'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_cs2', subjectId: 'csd', type: 'qa', front: '什么是「总体国家安全观」？除了传统军事安全，还包含哪些领域？（举 4 个）', back: '强调以**人民安全**为宗旨、**政治安全**为根本、**经济安全**为基础的综合安全体系。\n\n**非传统安全示例**：网络安全、生态安全、文化安全、生物安全、金融安全、数据安全。', extra: '答题时把具体议题（如网络诈骗/外来物种入侵）连结到对应的安全领域。', anglePrompt: '香港市民在日常生活中可以如何履行维护国家安全的责任？', mistakeTag: '', tags: ['示例', '国安'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_cs3', subjectId: 'csd', type: 'cloze', front: '可持续发展三大支柱：\n① {{c1::经济发展}}（效率、就业、创新）\n② {{c1::社会公平}}（民生、教育、跨代公平）\n③ {{c1::环境保护}}（减碳、资源循环、生态保育）', back: '核心原则：既满足当代人的需求，又不损害后代人满足其需求的能力。', extra: '评估政策题用这三根支柱逐一分析利弊，结构极稳。', anglePrompt: '举例说明「兴建垃圾焚烧发电厂」如何在环保与社会之间产生权衡？', mistakeTag: '', tags: ['示例', '可持续发展'], starred: false, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'sc_cs4', subjectId: 'csd', type: 'mistake', front: '【公社长题框架】回答「你在多大程度上同意……」时，怎样做到结构平衡不失分？', back: '1. **首段亮明立场**：很大程度同意 / 小部分同意 / 不同意（切忌模棱两可）\n2. **正方论点 (2–3 段)**：主题句 + 资料/例子引用 + **扣题解释**（为什么支持我的立场）\n3. **反方与驳论 (1 段)**：先承认对方有一定道理，再指出其**局限性/条件不足**，重申己方更有说服力', extra: '避坑口诀：立场清晰 + 善用数据/资料 + 驳论回扣！', anglePrompt: '写「在很大程度上同意」时，只写正方不写反方局限会被扣分吗？', mistakeTag: '漏写得分点', tags: ['示例', '答题框架'], starred: true, suspended: false, frontImg: '', backImg: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY }
+    ];
+
+    function defaultState() {
+      return {
+        darkMode: true,
+        subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)),
+        cards: JSON.parse(JSON.stringify(STARTER_CARDS)),
+        settings: {
+          filmPerGood: 2,
+          filmDailyBonus: 40,
+          filmMilestone13: 15,
+          filmMilestone7: 80,
+          dailyTargetCards: 20
+        },
+        film: {
+          today: 0,
+          totalEarned: 0
+        },
+        streak: 1,
+        lastActiveDate: TODAY,
+        todayReviewed: 0,
+        todayGoodEasy: 0,
+        todayCrossDayCount: 0,
+        todayDailyBonusDone: false,
+        history: {
+          [TODAY]: { reviewed: 0, goodEasy: 0, film: 0 }
+        }
+      };
+    }
+
+    let state = loadState();
+    let activeTab = 'decks';
+    let reviewQueue = [];
+    let reviewModeLabel = '跨科混刷';
+    let isCramMode = false;
+    let currentCardId = null;
+    let isFlipped = false;
+    let undoSnap = null;
+    let modalConfirmFn = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        const s = { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) }, film: { ...defaultState().film, ...(parsed.film || {}) } };
+        // Day rollover handling
+        if (s.lastActiveDate !== TODAY) {
+          const yest = addDays(TODAY, -1);
+          s.streak = s.lastActiveDate === yest ? (s.streak || 0) + 1 : 1;
+          s.lastActiveDate = TODAY;
+          s.todayReviewed = 0;
+          s.todayGoodEasy = 0;
+          s.todayCrossDayCount = 0;
+          s.todayDailyBonusDone = false;
+          s.film.today = 0;
+          if (!s.history) s.history = {};
+          if (!s.history[TODAY]) s.history[TODAY] = { reviewed: 0, goodEasy: 0, film: 0 };
+        }
+        return s;
+      } catch (e) {
+        return defaultState();
+      }
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { toast('本地存储空间已满，请删除部分图片或备份', 'warn'); }
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function addDays(dateStr, delta) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function formatIntervalLabel(days) {
+      if (days <= 0) return '10 分钟';
+      if (days === 1) return '1 天';
+      if (days < 30) return `${days} 天`;
+      const m = Math.round((days / 30) * 10) / 10;
+      return `${m} 个月`;
+    }
+    function getSubject(id) {
+      return state.subjects.find(s => s.id === id) || state.subjects[0];
+    }
+
+    function toast(msg, type = 'yellow') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'warn' ? 'bg-rose-500 text-white' : type === 'ok' ? 'bg-emerald-500 text-white' : 'bg-[#f4d000] text-[#0f1115]';
+      el.className = `${cls} px-4 py-2 rounded-xl shadow-xl text-xs font-black anim-pop text-center`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2400);
+    }
+
+    function awardFilm(amount, reason = '') {
+      if (amount <= 0) return;
+      state.film.today += amount;
+      state.film.totalEarned += amount;
+      if (!state.history[TODAY]) state.history[TODAY] = { reviewed: 0, goodEasy: 0, film: 0 };
+      state.history[TODAY].film += amount;
+      saveState();
+      renderHeader();
+      toast(`🎞️ +${amount} 菲林${reason ? ' · ' + reason : ''}`);
+    }
+
+    function formatMarkdownMini(txt) {
+      return esc(txt).replace(/\*\*(.+?)\*\*/g, '<strong class="font-black text-zinc-900 dark:text-white">$1</strong>').replace(/\n/g, '<br/>');
+    }
+
+    function renderClozeFront(txt) {
+      return formatMarkdownMini(txt).replace(/\{\{c\d+::([^}]+)\}\}/g, (_, ans) => `<span class="cloze-blank" title="点击翻转看答案">[ ... ]</span>`);
+    }
+    function renderClozeBack(txt) {
+      return formatMarkdownMini(txt).replace(/\{\{c\d+::([^}]+)\}\}/g, (_, ans) => `<span class="cloze-answer">${ans}</span>`);
+    }
+
+    // ---------- SM-2 计算引擎 ----------
+    function computeSM2(card, rating) {
+      const i = card.interval || 0;
+      const e = card.ease || 2.5;
+      const r = card.reps || 0;
+      if (rating === 1) return { interval: 0, reps: 0, ease: Math.max(1.3, +(e - 0.2).toFixed(2)), label: '10 分钟' };
+      if (rating === 2) {
+        const ni = r === 0 ? 1 : Math.max(1, Math.round(i * 1.2));
+        return { interval: ni, reps: r + 1, ease: Math.max(1.3, +(e - 0.15).toFixed(2)), label: formatIntervalLabel(ni) };
+      }
+      if (rating === 3) {
+        const ni = r === 0 ? 1 : (r === 1 ? 3 : (r === 2 ? 7 : Math.max(1, Math.round(i * e))));
+        return { interval: ni, reps: r + 1, ease: e, label: formatIntervalLabel(ni) };
+      }
+      const ni = r === 0 ? 4 : Math.max(4, Math.round(i * e * 1.3));
+      return { interval: ni, reps: r + 1, ease: Math.min(3.0, +(e + 0.15).toFixed(2)), label: formatIntervalLabel(ni) };
+    }
+
+    // ---------- Header & Theme ----------
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', !!state.darkMode);
+      document.getElementById('icon-sun').classList.toggle('hidden', !state.darkMode);
+      document.getElementById('icon-moon').classList.toggle('hidden', !!state.darkMode);
+    }
+    function renderHeader() {
+      document.getElementById('hdr-streak-val').textContent = state.streak;
+      document.getElementById('hdr-film-val').textContent = state.film.totalEarned.toLocaleString('zh-CN');
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.dnav-btn').forEach(b => {
+        b.className = `dnav-btn flex-1 py-2.5 px-4 rounded-xl text-xs font-black transition ${b.dataset.tab === tab ? 'bg-[#f4d000] text-[#0f1115] shadow' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#1e222b]'}`;
+      });
+      document.querySelectorAll('.mnav-btn').forEach(b => {
+        b.className = `mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold ${b.dataset.tab === tab ? 'text-[#f4d000]' : 'text-zinc-400'}`;
+      });
+      if (tab === 'decks') renderDecks();
+      if (tab === 'review') renderReview();
+      if (tab === 'cards') renderCardsTab();
+      if (tab === 'stats') renderStats();
+    }
+
+    // ---------- TAB 1: Decks ----------
+    function renderDecks() {
+      document.getElementById('deck-today-film').textContent = state.film.today;
+      document.getElementById('deck-total-film').textContent = state.film.totalEarned.toLocaleString('zh-CN');
+      document.getElementById('deck-today-rev').textContent = state.todayReviewed;
+      document.getElementById('starred-count').textContent = state.cards.filter(c => c.starred && !c.suspended).length;
+
+      const cur = state.film.totalEarned % 1600;
+      const isSingle = state.film.totalEarned < 160;
+      const target = isSingle ? 160 : 1600;
+      const val = isSingle ? state.film.totalEarned : cur;
+      document.getElementById('film-goal-label').textContent = isSingle ? '单抽进度 (160 菲林 = 1 抽)' : '十连进度 (1,600 菲林 = 十连)';
+      document.getElementById('film-bar-ratio').textContent = `${val} / ${target}`;
+      document.getElementById('film-progress-fill').style.width = `${Math.min(100, (val / target) * 100)}%`;
+
+      const grid = document.getElementById('decks-grid');
+      grid.innerHTML = state.subjects.map(sub => {
+        const sc = state.cards.filter(c => c.subjectId === sub.id && !c.suspended);
+        const newCnt = sc.filter(c => c.reps === 0).length;
+        const learnCnt = sc.filter(c => c.reps > 0 && c.interval < 14 && c.dueDate <= TODAY).length;
+        const dueCnt = sc.filter(c => c.dueDate <= TODAY).length;
+        const masteredCnt = sc.filter(c => c.interval >= 14).length;
+        const pct = sc.length ? Math.round((masteredCnt / sc.length) * 100) : 0;
+
+        return `
+          <div class="surface border rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3 hover:border-[#f4d000]/60 transition" style="border-top: 3px solid ${sub.color};">
+            <div class="space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">${esc(sub.icon)}</span>
+                  <div>
+                    <h3 class="text-base font-black leading-tight">${esc(sub.name)} <span class="text-[11px] font-bold text-zinc-500">${esc(sub.fullName)}</span></h3>
+                    <p class="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-1">${esc(sub.desc || '')}</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-black tabular-nums" style="background:${sub.color}22; color:${sub.color};">共 ${sc.length}</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 text-center pt-1 tabular-nums">
+                <div class="p-1.5 rounded-lg surface2 border"><div class="text-[10px] text-zinc-500">新卡</div><div class="text-sm font-black text-sky-400">${newCnt}</div></div>
+                <div class="p-1.5 rounded-lg surface2 border"><div class="text-[10px] text-zinc-500">待复习</div><div class="text-sm font-black text-orange-400">${dueCnt}</div></div>
+                <div class="p-1.5 rounded-lg surface2 border"><div class="text-[10px] text-zinc-500">已掌握</div><div class="text-sm font-black text-emerald-400">${masteredCnt}</div></div>
+              </div>
+
+              <div class="pt-1">
+                <div class="flex justify-between text-[10px] font-bold text-zinc-500 mb-0.5 tabular-nums"><span>掌握率</span><span>${pct}%</span></div>
+                <div class="h-1.5 rounded-full bg-zinc-200 dark:bg-[#0f1115] overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%; background:${sub.color};"></div></div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button data-study-sub="${sub.id}" class="flex-1 touch-btn py-2 rounded-xl text-xs font-black text-[#0f1115] shadow active:scale-95 transition" style="background:${dueCnt > 0 ? '#f4d000' : sub.color};">
+                ${dueCnt > 0 ? `开始复习 (${dueCnt})` : '自由温习'}
+              </button>
+              ${sub.id === 'chinese'
+                ? `<button data-quick-zh="1" class="px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[11px] font-black">+ 早9点错题</button>`
+                : `<button data-add-sub-card="${sub.id}" class="px-2.5 py-2 rounded-xl surface2 border text-[11px] font-bold hover:border-[#f4d000]">+ 制卡</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-study-sub]').forEach(b => b.addEventListener('click', () => startSubjectReview(b.dataset.studySub)));
+      grid.querySelectorAll('[data-add-sub-card]').forEach(b => b.addEventListener('click', () => openCardEditor(null, { subjectId: b.dataset.addSubCard })));
+      grid.querySelectorAll('[data-quick-zh]').forEach(b => b.addEventListener('click', () => openCardEditor(null, { subjectId: 'chinese', type: 'mistake', tags: ['#早9点5题'] })));
+    }
+
+    function startSubjectReview(subjectId) {
+      const sub = getSubject(subjectId);
+      let pool = state.cards.filter(c => c.subjectId === subjectId && !c.suspended && c.dueDate <= TODAY);
+      if (pool.length === 0) pool = state.cards.filter(c => c.subjectId === subjectId && !c.suspended);
+      reviewQueue = pool.map(c => c.id);
+      reviewModeLabel = `${sub.icon} ${sub.name}`;
+      isCramMode = false;
+      currentCardId = reviewQueue[0] || null;
+      isFlipped = false;
+      switchTab('review');
+    }
+
+    function startInterleavedReview() {
+      const limit = parseInt(document.getElementById('interleaved-limit-select').value) || 20;
+      let pool = state.cards.filter(c => !c.suspended && c.dueDate <= TODAY);
+      if (pool.length === 0) pool = state.cards.filter(c => !c.suspended);
+      // Fisher-Yates shuffle
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      reviewQueue = pool.slice(0, limit).map(c => c.id);
+      reviewModeLabel = '⚡ 跨科穿插混刷';
+      isCramMode = false;
+      currentCardId = reviewQueue[0] || null;
+      isFlipped = false;
+      switchTab('review');
+    }
+
+    function startCramStarred() {
+      const pool = state.cards.filter(c => c.starred && !c.suspended);
+      if (pool.length === 0) { toast('还没有标星卡片，复习时点右上角 ☆ 即可标星', 'warn'); return; }
+      reviewQueue = pool.map(c => c.id);
+      reviewModeLabel = '⭐ 考前突击标星 (不改SM-2)';
+      isCramMode = true;
+      currentCardId = reviewQueue[0] || null;
+      isFlipped = false;
+      switchTab('review');
+    }
+
+    // ---------- TAB 2: Review ----------
+    function renderReview() {
+      document.getElementById('rev-mode-badge').textContent = reviewModeLabel;
+      document.getElementById('rev-queue-info').textContent = `剩余 ${reviewQueue.length} 张`;
+      document.getElementById('rev-undo-btn').disabled = !undoSnap;
+
+      const stage = document.getElementById('review-stage');
+      const card = state.cards.find(c => c.id === currentCardId);
+      document.getElementById('rev-star-btn').textContent = card?.starred ? '★' : '☆';
+
+      if (!card) {
+        stage.innerHTML = `
+          <div class="surface border rounded-2xl p-8 text-center space-y-3 shadow-sm">
+            <div class="text-5xl">🎉</div>
+            <h3 class="text-xl font-black">本轮复习全部完成！</h3>
+            <p class="text-xs text-zinc-500">今日已复习 ${state.todayReviewed} 张 ｜ 今日累计获 +${state.film.today} 学习菲林</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button id="fin-copy-keep" class="px-4 py-2.5 rounded-xl bg-[#f4d000] text-[#0f1115] text-xs font-black">📋 复制今日 Keep 流水</button>
+              <button id="fin-back-decks" class="px-4 py-2.5 rounded-xl surface2 border text-xs font-bold">返回牌组</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('fin-copy-keep').addEventListener('click', copyKeepLine);
+        document.getElementById('fin-back-decks').addEventListener('click', () => switchTab('decks'));
+        return;
+      }
+
+      const sub = getSubject(card.subjectId);
+      const typeLabel = card.type === 'cloze' ? '填空挖空' : (card.type === 'mistake' ? '错题/步骤' : '标准问答');
+      const frontHTML = card.type === 'cloze' ? renderClozeFront(card.front) : formatMarkdownMini(card.front);
+      const backHTML = card.type === 'cloze' ? renderClozeBack(card.front) + (card.back ? `<div class="mt-2 pt-2 border-t border-zinc-700/30">${formatMarkdownMini(card.back)}</div>` : '') : formatMarkdownMini(card.back);
+
+      const p1 = computeSM2(card, 1).label;
+      const p2 = computeSM2(card, 2).label;
+      const p3 = computeSM2(card, 3).label;
+      const p4 = computeSM2(card, 4).label;
+
+      stage.innerHTML = `
+        <div class="flip-scene">
+          <div id="active-flip-card" class="flip-card ${isFlipped ? 'is-flipped' : ''}">
+            <!-- FRONT -->
+            <div class="flip-face surface border rounded-2xl p-5 sm:p-7 shadow-md space-y-4 min-h-[260px] flex flex-col justify-between" style="border-top: 4px solid ${sub.color};">
+              <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md font-black" style="background:${sub.color}22; color:${sub.color};">${esc(sub.icon)} ${esc(sub.name)}</span>
+                  <span class="px-2 py-0.5 rounded-md surface2 border">${typeLabel}</span>
+                  ${card.mistakeTag ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400">错因：${esc(card.mistakeTag)}</span>` : ''}
+                </div>
+                <span class="text-zinc-500 tabular-nums">间隔 ${card.interval}d</span>
+              </div>
+
+              <div class="text-base sm:text-lg leading-relaxed font-semibold py-2">${frontHTML}</div>
+              ${card.frontImg ? `<img src="${esc(card.frontImg)}" alt="题图" class="max-h-48 rounded-xl border border-zinc-700/40 object-contain mx-auto" />` : ''}
+
+              <div class="space-y-2 pt-2 border-t border-zinc-200 dark:border-[#2a2f3a]">
+                <details class="surface2 border rounded-xl p-2.5 text-xs">
+                  <summary class="font-black cursor-pointer text-zinc-500 dark:text-zinc-300">✍️ 闭卷草稿 / 默写框（先回忆再翻面）</summary>
+                  <textarea id="draft-box" rows="2" placeholder="先写下你的关键词、步骤或公式..." class="w-full mt-2 p-2 rounded-lg surface border text-xs"></textarea>
+                </details>
+              </div>
+            </div>
+
+            <!-- BACK -->
+            <div class="flip-face flip-back surface border rounded-2xl p-5 sm:p-7 shadow-md space-y-3 min-h-[260px]" style="border-top: 4px solid #10b981; position: ${isFlipped ? 'relative' : 'absolute'}; top:0; left:0; right:0;">
+              <div class="flex items-center justify-between text-[11px] font-bold">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-black">✓ 参考答案 &amp; 得分点</span>
+                <span class="text-zinc-500">${esc(sub.name)} · ${typeLabel}</span>
+              </div>
+              <div class="text-sm sm:text-base leading-relaxed">${backHTML}</div>
+              ${card.backImg ? `<img src="${esc(card.backImg)}" alt="解析图" class="max-h-48 rounded-xl border border-zinc-700/40 object-contain mx-auto" />` : ''}
+              ${card.extra ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed"><strong class="text-amber-500">💡 Marking Scheme / 避坑：</strong>${formatMarkdownMini(card.extra)}</div>` : ''}
+              ${card.anglePrompt ? `<div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-xs leading-relaxed"><strong class="text-purple-400">🔄 换角度自测：</strong>${esc(card.anglePrompt)}</div>` : ''}
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button id="ai-angle-btn" class="px-3 py-1.5 rounded-lg bg-purple-500/20 text-purple-400 border border-purple-500/40 text-[11px] font-black">✨ AI 换角度追问 (需联网)</button>
+                <div id="ai-angle-out" class="hidden w-full p-2.5 rounded-lg surface2 border text-xs"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Flip / Rating Controls -->
+        ${!isFlipped
+          ? `<button id="do-flip-btn" class="w-full touch-btn py-3.5 rounded-2xl bg-[#f4d000] text-[#0f1115] font-black text-sm shadow-lg active:scale-[0.99] transition">显示答案 (Space)</button>`
+          : isCramMode
+            ? `<button id="cram-next-btn" class="w-full touch-btn py-3.5 rounded-2xl bg-[#f4d000] text-[#0f1115] font-black text-sm shadow-lg">下一张标星卡 →</button>`
+            : `<div class="grid grid-cols-4 gap-2">
+                <button data-rate="1" class="touch-btn py-2.5 rounded-xl bg-rose-500/20 text-rose-500 border border-rose-500/40 font-black text-xs active:scale-95 transition">重来<div class="text-[10px] opacity-80 tabular-nums">${p1}</div></button>
+                <button data-rate="2" class="touch-btn py-2.5 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/40 font-black text-xs active:scale-95 transition">困难<div class="text-[10px] opacity-80 tabular-nums">${p2}</div></button>
+                <button data-rate="3" class="touch-btn py-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-black text-xs active:scale-95 transition">良好<div class="text-[10px] opacity-80 tabular-nums">${p3}</div></button>
+                <button data-rate="4" class="touch-btn py-2.5 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/40 font-black text-xs active:scale-95 transition">简单<div class="text-[10px] opacity-80 tabular-nums">${p4}</div></button>
+              </div>`
+        }
+      `;
+
+      const fb = document.getElementById('do-flip-btn');
+      if (fb) fb.addEventListener('click', () => { isFlipped = true; renderReview(); });
+      document.querySelectorAll('.cloze-blank').forEach(el => el.addEventListener('click', () => { isFlipped = true; renderReview(); }));
+      const cn = document.getElementById('cram-next-btn');
+      if (cn) cn.addEventListener('click', () => { reviewQueue.shift(); currentCardId = reviewQueue[0] || null; isFlipped = false; renderReview(); });
+      stage.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => rateCurrentCard(Number(b.dataset.rate))));
+
+      const aiBtn = document.getElementById('ai-angle-btn');
+      if (aiBtn) aiBtn.addEventListener('click', async () => {
+        const out = document.getElementById('ai-angle-out');
+        out.classList.remove('hidden');
+        out.innerHTML = `<span class="spinner"></span> 正在生成新鲜考题角度...`;
+        try {
+          const res = await callGeminiJSON(`As a strict HKDSE tutor, create ONE fresh exam-angle follow-up question and a concise marking rubric based on this flashcard:\nFront: ${card.front}\nBack: ${card.back}`, {
+            type: 'OBJECT',
+            properties: { question: { type: 'STRING' }, rubric: { type: 'STRING' } }
+          });
+          out.innerHTML = `<div class="font-black text-purple-400">追问：${esc(res.question)}</div><div class="text-zinc-400 mt-1">评分标准：${esc(res.rubric)}</div>`;
+        } catch (e) {
+          out.textContent = '当前离线或 AI 暂不可用，请先使用上方自带的「换角度自测」问题。';
+        }
+      });
+    }
+
+    function rateCurrentCard(rating) {
+      const card = state.cards.find(c => c.id === currentCardId);
+      if (!card) return;
+      undoSnap = {
+        card: JSON.parse(JSON.stringify(card)),
+        queue: reviewQueue.slice(),
+        todayReviewed: state.todayReviewed,
+        todayGoodEasy: state.todayGoodEasy,
+        todayCrossDayCount: state.todayCrossDayCount,
+        filmToday: state.film.today,
+        filmTotal: state.film.totalEarned
+      };
+
+      const prevInterval = card.interval || 0;
+      const res = computeSM2(card, rating);
+      card.interval = res.interval;
+      card.reps = res.reps;
+      card.ease = res.ease;
+
+      let gain = 0;
+      let bonusReason = '';
+      if (rating === 1) {
+        card.lapses = (card.lapses || 0) + 1;
+        card.dueDate = TODAY;
+        reviewQueue.shift();
+        reviewQueue.push(card.id); // Re-queue in same session
+      } else {
+        card.dueDate = addDays(TODAY, Math.max(1, res.interval));
+        reviewQueue.shift();
+        if (rating === 2) gain += 1;
+        if (rating >= 3) {
+          state.todayGoodEasy++;
+          gain += Number(state.settings.filmPerGood) || 2;
+          // Spaced-retrieval milestone bonus!
+          if (prevInterval >= 7) {
+            gain += Number(state.settings.filmMilestone7) || 80;
+            state.todayCrossDayCount++;
+            bonusReason = '攻克 Day7+ 里程碑';
+          } else if (prevInterval >= 1) {
+            gain += Number(state.settings.filmMilestone13) || 15;
+            state.todayCrossDayCount++;
+            bonusReason = `跨日提取成功 (Day ${prevInterval})`;
+          }
+        }
+      }
+
+      state.todayReviewed++;
+      if (!state.history[TODAY]) state.history[TODAY] = { reviewed: 0, goodEasy: 0, film: 0 };
+      state.history[TODAY].reviewed++;
+      if (rating >= 3) state.history[TODAY].goodEasy++;
+
+      if (gain > 0) awardFilm(gain, bonusReason);
+      if (!state.todayDailyBonusDone && state.todayReviewed >= state.settings.dailyTargetCards) {
+        state.todayDailyBonusDone = true;
+        awardFilm(Number(state.settings.filmDailyBonus) || 40, `达成每日 ${state.settings.dailyTargetCards} 张目标`);
+      }
+
+      saveState();
+      currentCardId = reviewQueue[0] || null;
+      isFlipped = false;
+      renderReview();
+    }
+
+    // ---------- TAB 3: Cards & Editor ----------
+    function populateSubjectSelects() {
+      const opts = state.subjects.map(s => `<option value="${s.id}">${esc(s.icon)} ${esc(s.name)}</option>`).join('');
+      document.getElementById('ai-gen-subject').innerHTML = opts;
+      document.getElementById('cards-filter-subject').innerHTML = `<option value="all">全部 6 科</option>` + opts;
+    }
+
+    function renderCardsTab() {
+      populateSubjectSelects();
+      const q = (document.getElementById('cards-search').value || '').trim().toLowerCase();
+      const fs = document.getElementById('cards-filter-subject').value;
+      const fst = document.getElementById('cards-filter-status').value;
+
+      const list = state.cards.filter(c => {
+        if (fs !== 'all' && c.subjectId !== fs) return false;
+        if (fst === 'new' && c.reps !== 0) return false;
+        if (fst === 'learning' && !(c.reps > 0 && c.interval < 14)) return false;
+        if (fst === 'review' && c.dueDate > TODAY) return false;
+        if (fst === 'mastered' && c.interval < 14) return false;
+        if (fst === 'starred' && !c.starred) return false;
+        if (fst === 'suspended' && !c.suspended) return false;
+        if (!q) return true;
+        return `${c.front} ${c.back} ${(c.tags || []).join(' ')} ${c.mistakeTag || ''}`.toLowerCase().includes(q);
+      });
+
+      document.getElementById('cards-total-cnt').textContent = state.cards.length;
+      const box = document.getElementById('cards-list');
+      box.innerHTML = list.length === 0
+        ? `<div class="md:col-span-2 text-center py-8 text-xs text-zinc-500">没有符合筛选条件的卡片</div>`
+        : list.map(c => {
+          const sub = getSubject(c.subjectId);
+          return `
+            <div class="surface border rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold">
+                  <span class="px-2 py-0.5 rounded" style="background:${sub.color}22; color:${sub.color};">${esc(sub.icon)} ${esc(sub.name)}</span>
+                  <div class="flex items-center gap-1.5 text-zinc-500 tabular-nums">
+                    ${c.starred ? '<span class="text-amber-400">★</span>' : ''}
+                    ${c.suspended ? '<span class="text-rose-400">已暂停</span>' : `<span>到期 ${c.dueDate}</span>`}
+                  </div>
+                </div>
+                <div class="text-xs font-bold line-clamp-2">${esc(c.front.replace(/\{\{c\d+::([^}]+)\}\}/g, '[$1]'))}</div>
+                <div class="text-[11px] text-zinc-500 line-clamp-1">${esc(c.back)}</div>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-[#2a2f3a] text-[11px]">
+                <span class="text-zinc-500 tabular-nums">${c.type === 'cloze' ? '填空' : c.type === 'mistake' ? '错题' : '问答'} · 间隔 ${c.interval}d</span>
+                <div class="flex gap-2.5">
+                  <button data-edit-c="${c.id}" class="font-black text-[#f4d000]">编辑</button>
+                  <button data-sus-c="${c.id}" class="font-bold text-zinc-400">${c.suspended ? '恢复' : '暂停'}</button>
+                  <button data-del-c="${c.id}" class="font-bold text-rose-500">删</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      box.querySelectorAll('[data-edit-c]').forEach(b => b.addEventListener('click', () => openCardEditor(b.dataset.editC)));
+      box.querySelectorAll('[data-sus-c]').forEach(b => b.addEventListener('click', () => {
+        const c = state.cards.find(x => x.id === b.dataset.susC);
+        if (c) { c.suspended = !c.suspended; saveState(); renderCardsTab(); }
+      }));
+      box.querySelectorAll('[data-del-c]').forEach(b => b.addEventListener('click', () => {
+        state.cards = state.cards.filter(x => x.id !== b.dataset.delC);
+        saveState(); renderCardsTab(); toast('已删除卡片');
+      }));
+    }
+
+    function compressImageFile(file, maxW = 600) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openCardEditor(id = null, preset = {}) {
+      const c = id
+        ? JSON.parse(JSON.stringify(state.cards.find(x => x.id === id)))
+        : { subjectId: preset.subjectId || state.subjects[0].id, type: preset.type || 'qa', front: '', back: '', extra: '', anglePrompt: '', mistakeTag: '', tags: preset.tags || [], frontImg: '', backImg: '', starred: false };
+
+      let tempFrontImg = c.frontImg || '';
+      openModal({
+        title: id ? '编辑卡片' : '新建全科卡片',
+        bodyHTML: `
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <select id="ed-sub" class="px-2.5 py-2 rounded-lg surface2 border font-bold">${state.subjects.map(s => `<option value="${s.id}" ${s.id === c.subjectId ? 'selected' : ''}>${esc(s.icon)} ${esc(s.name)}</option>`).join('')}</select>
+              <select id="ed-type" class="px-2.5 py-2 rounded-lg surface2 border font-bold">
+                <option value="qa" ${c.type === 'qa' ? 'selected' : ''}>标准问答 (Q&amp;A)</option>
+                <option value="cloze" ${c.type === 'cloze' ? 'selected' : ''}>填空挖空 (Cloze)</option>
+                <option value="mistake" ${c.type === 'mistake' ? 'selected' : ''}>错题 / 步骤卡</option>
+              </select>
+            </div>
+
+            <div class="flex flex-wrap gap-1">
+              <button type="button" id="ins-cloze-btn" class="px-2 py-1 rounded bg-[#f4d000]/20 text-[#f4d000] font-black text-[10px]">+ 插入挖空</button>
+              ${['Δ', '²', '³', '√', '±', '×', '÷', '≤', '≥', '≠', '°', 'π', 'θ'].map(sym => `<button type="button" data-sym="${sym}" class="px-1.5 py-1 rounded surface2 border font-mono text-[10px] font-bold">${sym}</button>`).join('')}
+            </div>
+
+            <textarea id="ed-front" rows="3" placeholder="正面问题 / 挖空句子（用 {{c1::答案}} 挖空）" class="w-full p-2.5 rounded-lg surface2 border text-xs">${esc(c.front)}</textarea>
+            <textarea id="ed-back" rows="3" placeholder="背面参考答案 / 解题步骤" class="w-full p-2.5 rounded-lg surface2 border text-xs">${esc(c.back)}</textarea>
+            <input id="ed-extra" value="${esc(c.extra || '')}" placeholder="Marking Scheme 得分点 / 避坑口诀（可选）" class="w-full px-3 py-2 rounded-lg surface2 border text-xs" />
+            <input id="ed-angle" value="${esc(c.anglePrompt || '')}" placeholder="换角度自测提示（可选）" class="w-full px-3 py-2 rounded-lg surface2 border text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ed-mistake" value="${esc(c.mistakeTag || '')}" placeholder="错因标签（如：粗心/概念混淆）" class="px-3 py-2 rounded-lg surface2 border text-xs" />
+              <input id="ed-tags" value="${esc((c.tags || []).join(', '))}" placeholder="标签（逗号分隔）" class="px-3 py-2 rounded-lg surface2 border text-xs" />
+            </div>
+            <label class="flex items-center gap-2 text-[11px] font-bold text-zinc-400 cursor-pointer">
+              📎 上传正面配图（几何图/错题照，自动压缩）
+              <input id="ed-img-file" type="file" accept="image/*" class="hidden" />
+            </label>
+            <div id="ed-img-preview" class="text-[10px] text-emerald-400">${tempFrontImg ? '✓ 已附加图片' : ''}</div>
+          </div>
+        `,
+        onConfirm: () => {
+          const front = document.getElementById('ed-front').value.trim();
+          if (!front) { toast('正面内容不能为空', 'warn'); return; }
+          const obj = {
+            ...(id ? state.cards.find(x => x.id === id) : { id: 'c_' + Date.now(), interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY, starred: false, suspended: false, backImg: '' }),
+            subjectId: document.getElementById('ed-sub').value,
+            type: document.getElementById('ed-type').value,
+            front,
+            back: document.getElementById('ed-back').value.trim(),
+            extra: document.getElementById('ed-extra').value.trim(),
+            anglePrompt: document.getElementById('ed-angle').value.trim(),
+            mistakeTag: document.getElementById('ed-mistake').value.trim(),
+            tags: document.getElementById('ed-tags').value.split(/[,，]/).map(x => x.trim()).filter(Boolean),
+            frontImg: tempFrontImg
+          };
+          if (id) state.cards = state.cards.map(x => x.id === id ? obj : x);
+          else state.cards.unshift(obj);
+          saveState();
+          toast(id ? '卡片已更新' : '新卡片已加入牌组！', 'ok');
+          if (activeTab === 'decks') renderDecks();
+          if (activeTab === 'cards') renderCardsTab();
+        }
+      });
+
+      document.getElementById('ins-cloze-btn').addEventListener('click', () => {
+        const ta = document.getElementById('ed-front');
+        const start = ta.selectionStart, end = ta.selectionEnd;
+        const sel = ta.value.slice(start, end) || '关键词';
+        ta.value = ta.value.slice(0, start) + `{{c1::${sel}}}` + ta.value.slice(end);
+        document.getElementById('ed-type').value = 'cloze';
+        ta.focus();
+      });
+      document.querySelectorAll('[data-sym]').forEach(b => b.addEventListener('click', () => {
+        const ta = document.getElementById('ed-front');
+        ta.value += b.dataset.sym;
+        ta.focus();
+      }));
+      document.getElementById('ed-img-file').addEventListener('change', async e => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          tempFrontImg = await compressImageFile(f, 600);
+          document.getElementById('ed-img-preview').textContent = '✓ 图片已压缩并附加';
+        } catch (err) { toast('图片读取失败', 'warn'); }
+      });
+    }
+
+    // ---------- TAB 4: Stats & Charts ----------
+    function renderStats() {
+      const mastered = state.cards.filter(c => c.interval >= 14).length;
+      const ret = state.todayReviewed > 0 ? Math.round((state.todayGoodEasy / state.todayReviewed) * 100) + '%' : '--';
+      document.getElementById('st-today-rev').textContent = state.todayReviewed;
+      document.getElementById('st-retention').textContent = ret;
+      document.getElementById('st-mastered').textContent = mastered;
+      document.getElementById('st-total-film').textContent = state.film.totalEarned.toLocaleString('zh-CN');
+
+      // 14-day review bar chart
+      const days = [];
+      for (let i = 13; i >= 0; i--) days.push(addDays(TODAY, -i));
+      const vals = days.map(d => state.history[d]?.reviewed || 0);
+      const maxV = Math.max(5, ...vals);
+      document.getElementById('svg-14d-chart').innerHTML = `<svg viewBox="0 0 350 150" class="w-full h-full">${days.map((d, i) => {
+        const h = Math.max(3, (vals[i] / maxV) * 110);
+        const x = 10 + i * 24;
+        return `<rect x="${x}" y="${125 - h}" width="16" height="${h}" rx="4" fill="#f4d000" opacity="${vals[i] > 0 ? 1 : 0.2}" />
+                <text x="${x + 8}" y="142" font-size="9" text-anchor="middle" fill="#888">${d.slice(8)}</text>`;
+      }).join('')}</svg>`;
+
+      // 7-day forecast chart
+      const fdays = [];
+      for (let i = 0; i < 7; i++) fdays.push(addDays(TODAY, i));
+      const fvals = fdays.map(d => state.cards.filter(c => !c.suspended && (d === TODAY ? c.dueDate <= TODAY : c.dueDate === d)).length);
+      const maxF = Math.max(5, ...fvals);
+      document.getElementById('svg-forecast-chart').innerHTML = `<svg viewBox="0 0 350 150" class="w-full h-full">${fdays.map((d, i) => {
+        const h = Math.max(3, (fvals[i] / maxF) * 110);
+        const x = 22 + i * 46;
+        return `<rect x="${x}" y="${125 - h}" width="26" height="${h}" rx="5" fill="#38bdf8" opacity="${fvals[i] > 0 ? 0.9 : 0.2}" />
+                <text x="${x + 13}" y="${120 - h}" font-size="9" text-anchor="middle" fill="#9ca3af">${fvals[i]}</text>
+                <text x="${x + 13}" y="142" font-size="9" text-anchor="middle" fill="#888">${i === 0 ? '今日' : d.slice(5)}</text>`;
+      }).join('')}</svg>`;
+
+      // Subject Mastery Bars
+      document.getElementById('subject-mastery-bars').innerHTML = state.subjects.map(sub => {
+        const sc = state.cards.filter(c => c.subjectId === sub.id && !c.suspended);
+        const m = sc.filter(c => c.interval >= 14).length;
+        const due = sc.filter(c => c.dueDate <= TODAY).length;
+        const pct = sc.length ? Math.round((m / sc.length) * 100) : 0;
+        return `
+          <div class="space-y-1 text-xs font-bold tabular-nums">
+            <div class="flex justify-between"><span>${esc(sub.icon)} ${esc(sub.name)}</span><span class="text-zinc-500">待复习 ${due} · 已掌握 ${m}/${sc.length} (${pct}%)</span></div>
+            <div class="h-2 rounded-full bg-zinc-200 dark:bg-[#0f1115] overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%; background:${sub.color};"></div></div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('set-film-good').value = state.settings.filmPerGood;
+      document.getElementById('set-film-daily').value = state.settings.filmDailyBonus;
+      document.getElementById('set-film-m13').value = state.settings.filmMilestone13;
+      document.getElementById('set-film-m7').value = state.settings.filmMilestone7;
+    }
+
+    function copyKeepLine() {
+      const line = `${TODAY} | +${state.film.today} | 全科 Anki 温习完成 ${state.todayReviewed} 张（攻克跨日提取 ${state.todayCrossDayCount} 张）`;
+      const ta = document.createElement('textarea');
+      ta.value = line;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast('✓ 已复制今日 Keep 流水！', 'ok'); } catch (e) { toast('复制失败', 'warn'); }
+      ta.remove();
+    }
+
+    async function callGeminiJSON(prompt, schemaObj) {
+      const apiKey = '';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', responseSchema: schemaObj }
+        })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      return JSON.parse(data.candidates[0].content.parts[0].text);
+    }
+
+    function openModal({ title, bodyHTML, onConfirm }) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHTML;
+      modalConfirmFn = onConfirm;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      modalConfirmFn = null;
+    }
+
+    // ---------- Event Wiring ----------
+    function bindEvents() {
+      document.querySelectorAll('.dnav-btn, .mnav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => { state.darkMode = !state.darkMode; applyTheme(); saveState(); });
+      document.getElementById('hdr-film-btn').addEventListener('click', () => switchTab('stats'));
+      document.getElementById('copy-keep-btn-top').addEventListener('click', copyKeepLine);
+      document.getElementById('copy-keep-btn-stats').addEventListener('click', copyKeepLine);
+      document.getElementById('start-interleaved-btn').addEventListener('click', startInterleavedReview);
+      document.getElementById('start-cram-starred-btn').addEventListener('click', startCramStarred);
+
+      document.getElementById('add-subject-btn').addEventListener('click', () => {
+        openModal({
+          title: '新增自定义科目 (Deck)',
+          bodyHTML: `
+            <input id="ns-name" placeholder="科目简称（如：物理 / 经济）" class="w-full px-3 py-2 rounded-lg surface2 border font-bold" />
+            <input id="ns-full" placeholder="完整名称（可选）" class="w-full px-3 py-2 rounded-lg surface2 border" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ns-icon" value="📘" placeholder="Emoji" class="px-3 py-2 rounded-lg surface2 border text-center" />
+              <input id="ns-color" type="color" value="#f59e0b" class="w-full h-9 rounded-lg surface2 border" />
+            </div>
+          `,
+          onConfirm: () => {
+            const name = document.getElementById('ns-name').value.trim();
+            if (!name) return;
+            state.subjects.push({ id: 'sub_' + Date.now(), name, fullName: document.getElementById('ns-full').value.trim() || name, desc: '自定义科目', icon: document.getElementById('ns-icon').value || '📘', color: document.getElementById('ns-color').value, dailyTarget: 8 });
+            saveState(); renderDecks(); toast(`已新增科目「${name}」`, 'ok');
+          }
+        });
+      });
+
+      // Review controls
+      document.getElementById('rev-exit-btn').addEventListener('click', () => switchTab('decks'));
+      document.getElementById('rev-star-btn').addEventListener('click', () => {
+        const c = state.cards.find(x => x.id === currentCardId);
+        if (!c) return;
+        c.starred = !c.starred; saveState(); renderReview();
+      });
+      document.getElementById('rev-undo-btn').addEventListener('click', () => {
+        if (!undoSnap) return;
+        const idx = state.cards.findIndex(c => c.id === undoSnap.card.id);
+        if (idx >= 0) state.cards[idx] = undoSnap.card;
+        reviewQueue = undoSnap.queue;
+        currentCardId = reviewQueue[0] || null;
+        state.todayReviewed = undoSnap.todayReviewed;
+        state.todayGoodEasy = undoSnap.todayGoodEasy;
+        state.todayCrossDayCount = undoSnap.todayCrossDayCount;
+        state.film.today = undoSnap.filmToday;
+        state.film.totalEarned = undoSnap.filmTotal;
+        undoSnap = null; isFlipped = false;
+        saveState(); renderHeader(); renderReview(); toast('已撤销上一张评分');
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', e => {
+        if (activeTab !== 'review' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (e.code === 'Space') { e.preventDefault(); const fb = document.getElementById('do-flip-btn'); if (fb) fb.click(); }
+        if (e.key === 'z' || e.key === 'Z') { document.getElementById('rev-undo-btn').click(); }
+        if (e.key === 's' || e.key === 'S') { document.getElementById('rev-star-btn').click(); }
+        if (isFlipped && !isCramMode && ['1', '2', '3', '4'].includes(e.key) && currentCardId) rateCurrentCard(Number(e.key));
+      });
+
+      // Cards Tab
+      document.getElementById('open-new-card-btn').addEventListener('click', () => openCardEditor(null));
+      ['cards-search', 'cards-filter-subject', 'cards-filter-status'].forEach(id => document.getElementById(id).addEventListener('input', renderCardsTab));
+      document.getElementById('toggle-ai-panel-btn').addEventListener('click', () => document.getElementById('ai-gen-panel').classList.toggle('hidden'));
+      document.getElementById('close-ai-panel-btn').addEventListener('click', () => document.getElementById('ai-gen-panel').classList.add('hidden'));
+
+      document.getElementById('ai-gen-run-btn').addEventListener('click', async () => {
+        const raw = document.getElementById('ai-gen-input').value.trim();
+        if (!raw) { toast('请先粘贴课本段落或错题描述', 'warn'); return; }
+        const subjectId = document.getElementById('ai-gen-subject').value;
+        const type = document.getElementById('ai-gen-type').value;
+        const btn = document.getElementById('ai-gen-run-btn');
+        btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> 生成中...`;
+        try {
+          const res = await callGeminiJSON(`Generate 3 concise HKDSE Anki flashcards in Simplified Chinese for subject "${getSubject(subjectId).name}", card type "${type}" (use {{c1::...}} if cloze) from:\n${raw}`, {
+            type: 'ARRAY',
+            items: { type: 'OBJECT', properties: { front: { type: 'STRING' }, back: { type: 'STRING' }, extra: { type: 'STRING' }, anglePrompt: { type: 'STRING' } } }
+          });
+          const prev = document.getElementById('ai-gen-preview');
+          prev.classList.remove('hidden');
+          prev.innerHTML = res.map((c, i) => `
+            <label class="flex items-start gap-2 p-2 rounded-lg surface border cursor-pointer">
+              <input type="checkbox" class="ai-cb accent-purple-500 mt-0.5" value="${i}" checked />
+              <div class="text-[11px]"><div class="font-bold">${esc(c.front)}</div><div class="text-zinc-400">${esc(c.back)}</div></div>
+            </label>`).join('') + `<button id="ai-import-btn" class="w-full py-2 rounded-lg bg-[#f4d000] text-[#0f1115] font-black text-xs">导入已勾选卡片</button>`;
+          document.getElementById('ai-import-btn').addEventListener('click', () => {
+            let n = 0;
+            prev.querySelectorAll('.ai-cb:checked').forEach(cb => {
+              const item = res[Number(cb.value)];
+              state.cards.unshift({ id: 'c_' + Date.now() + '_' + n, subjectId, type, front: item.front, back: item.back, extra: item.extra || '', anglePrompt: item.anglePrompt || '', mistakeTag: '', tags: ['AI生成'], frontImg: '', backImg: '', starred: false, suspended: false, interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY });
+              n++;
+            });
+            saveState(); prev.classList.add('hidden'); renderCardsTab(); toast(`已导入 ${n} 张 AI 卡片！`, 'ok');
+          });
+        } catch (e) { toast('离线或 AI 接口暂不可用，请手动新建卡片', 'warn'); }
+        btn.disabled = false; btn.textContent = '生成候选卡片';
+      });
+
+      // TSV Import / Export
+      document.getElementById('export-tsv-btn').addEventListener('click', () => {
+        const rows = state.cards.map(c => `${c.front.replace(/\t|\r?\n/g, ' ')}\t${c.back.replace(/\t|\r?\n/g, ' ')}\t${[getSubject(c.subjectId).name, ...(c.tags || [])].join(' ')}`);
+        const blob = new Blob([rows.join('\n')], { type: 'text/tab-separated-values;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dse_filmcard_${TODAY}.tsv`; a.click();
+        toast('已导出 AnkiMobile TSV 文件！', 'ok');
+      });
+      document.getElementById('open-tsv-import-btn').addEventListener('click', () => {
+        openModal({
+          title: '导入 Anki TSV / CSV',
+          bodyHTML: `<p class="text-zinc-500">每行格式：<code>正面[Tab/逗号]背面[Tab/逗号]标签</code></p>
+            <select id="tsv-sub" class="w-full px-3 py-2 rounded-lg surface2 border font-bold">${state.subjects.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+            <textarea id="tsv-raw" rows="6" placeholder="商鞅变法时间\t公元前356年\t中史" class="w-full p-2.5 rounded-lg surface2 border font-mono"></textarea>`,
+          onConfirm: () => {
+            const subId = document.getElementById('tsv-sub').value;
+            const lines = document.getElementById('tsv-raw').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            let n = 0;
+            lines.forEach(line => {
+              const parts = line.includes('\t') ? line.split('\t') : line.split(',');
+              if (!parts[0]) return;
+              state.cards.unshift({ id: 'c_' + Date.now() + '_' + n, subjectId: subId, type: 'qa', front: parts[0].trim(), back: (parts[1] || '').trim(), extra: '', anglePrompt: '', mistakeTag: '', tags: parts[2] ? [parts[2].trim()] : ['导入'], frontImg: '', backImg: '', starred: false, suspended: false, interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY });
+              n++;
+            });
+            saveState(); renderCardsTab(); toast(`成功导入 ${n} 张卡片！`, 'ok');
+          }
+        });
+      });
+
+      // Stats & Settings
+      document.getElementById('save-settings-btn').addEventListener('click', () => {
+        state.settings.filmPerGood = parseInt(document.getElementById('set-film-good').value) || 0;
+        state.settings.filmDailyBonus = parseInt(document.getElementById('set-film-daily').value) || 0;
+        state.settings.filmMilestone13 = parseInt(document.getElementById('set-film-m13').value) || 0;
+        state.settings.filmMilestone7 = parseInt(document.getElementById('set-film-m7').value) || 0;
+        saveState(); toast('奖励参数已保存！', 'ok');
+      });
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dse_filmcard_backup_${TODAY}.json`; a.click();
+        toast('已导出完整 JSON 备份');
+      });
+      document.getElementById('import-json-input').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { state = { ...defaultState(), ...JSON.parse(r.result) }; saveState(); applyTheme(); renderHeader(); switchTab(activeTab); toast('备份恢复成功！', 'ok'); }
+          catch (err) { toast('JSON 格式无效', 'warn'); }
+        };
+        r.readAsText(f); e.target.value = '';
+      });
+      document.getElementById('clear-sample-btn').addEventListener('click', () => {
+        state.cards = state.cards.filter(c => !(c.tags || []).includes('示例'));
+        saveState(); renderStats(); toast('已清空所有「示例」卡片');
+      });
+      document.getElementById('reset-all-btn').addEventListener('click', () => openModal({
+        title: '重置全部演示数据？',
+        bodyHTML: '此操作将恢复 6 个默认科目、24 张预置卡片，并清空本地复习记录。',
+        onConfirm: () => { state = defaultState(); saveState(); applyTheme(); renderHeader(); switchTab('decks'); toast('已重置为初始状态'); }
+      }));
+
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-cancel').addEventListener('click', closeModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => { const fn = modalConfirmFn; closeModal(); if (fn) fn(); });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      renderHeader();
+      bindEvents();
+      switchTab('decks');
+    });
+  </script>
+</body>
+</html>

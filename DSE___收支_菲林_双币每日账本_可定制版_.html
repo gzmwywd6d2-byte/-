@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DSE &amp; 收支「菲林」双币每日账本（可定制版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #FFE600;
+      --accent-dark: #D9C300;
+      --accent-rgb: 255, 230, 0;
+      --accent-ink: #121316;
+      --bg-base: #121316;
+      --bg-card: #1C1E24;
+    }
+    html.light {
+      --bg-base: #F4F5F7;
+      --bg-card: #FFFFFF;
+    }
+    /* 主题主色调映射 */
+    body[data-theme="yellow"] { --accent: #FFE600; --accent-dark: #EAB308; --accent-rgb: 255, 230, 0; --accent-ink: #121316; }
+    body[data-theme="cyan"]   { --accent: #00F0FF; --accent-dark: #06B6D4; --accent-rgb: 0, 240, 255; --accent-ink: #091318; }
+    body[data-theme="orange"] { --accent: #FF6B00; --accent-dark: #EA580C; --accent-rgb: 255, 107, 0; --accent-ink: #FFFFFF; }
+    body[data-theme="pink"]   { --accent: #FF5CA8; --accent-dark: #DB2777; --accent-rgb: 255, 92, 168; --accent-ink: #FFFFFF; }
+    body[data-theme="mint"]   { --accent: #00E5A3; --accent-dark: #059669; --accent-rgb: 0, 229, 163; --accent-ink: #062118; }
+
+    .accent-bg { background-color: var(--accent); color: var(--accent-ink); }
+    .accent-text { color: var(--accent); }
+    html.light .accent-text-adaptive { color: var(--accent-dark); }
+    html:not(.light) .accent-text-adaptive { color: var(--accent); }
+    .accent-border { border-color: var(--accent); }
+    .accent-soft { background-color: rgba(var(--accent-rgb), 0.14); }
+    .accent-ring:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* ZZZ 工业斜纹与微斜角徽章 */
+    .zzz-stripe {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(var(--accent-rgb), 0.13),
+        rgba(var(--accent-rgb), 0.13) 8px,
+        transparent 8px,
+        transparent 16px
+      );
+    }
+    .skew-badge { transform: skewX(-10deg); display: inline-flex; align-items: center; }
+    .skew-badge > span { transform: skewX(10deg); }
+
+    @keyframes popBounce {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.14); }
+      100% { transform: scale(1); }
+    }
+    .num-pop { animation: popBounce 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes tenPullPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.65); }
+      50% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0); }
+    }
+    .ten-pull-ready { animation: tenPullPulse 1.9s infinite; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: slideUp 0.22s ease-out; }
+  </style>
+</head>
+<body data-theme="yellow" class="bg-[#F4F5F7] text-zinc-900 dark:bg-[#121316] dark:text-zinc-100 min-h-screen pb-24 sm:pb-10 transition-colors duration-200">
+
+  <!-- 全局 Toast 容器 -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- 顶部常驻：主标题 + 终极 UP 池横幅 -->
+  <header class="bg-[#1C1E24] text-white sticky top-0 z-40 border-b border-zinc-800 shadow-lg">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg accent-bg flex items-center justify-center shrink-0 font-black shadow">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2 12h20"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="header-app-title" class="text-sm sm:text-base font-black tracking-tight truncate">DSE &amp; 收支「菲林」双币账本</h1>
+            <span id="save-status-pill" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-800 text-emerald-400 border border-zinc-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>本地已存
+            </span>
+          </div>
+          <p id="header-season-sub" class="text-[11px] text-zinc-400 truncate">S1 赛季 · 2026-12-23 至 2027-01-16</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="theme-mode-btn" title="切换深色/浅色" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition active:scale-95">
+          <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button id="quick-goal-btn" title="编辑当前长期目标" class="px-2.5 py-2 rounded-lg accent-bg font-black text-[11px] transition active:scale-95 hidden sm:inline-flex items-center gap-1">
+          ✏️ 编辑目标
+        </button>
+        <button id="open-custom-btn" title="个人化定制" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 终极 UP 池（长期目标）横幅 -->
+    <div class="zzz-stripe border-t border-zinc-800">
+      <div class="max-w-6xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="skew-badge px-2 py-0.5 accent-bg font-black text-[10px] shrink-0"><span>终极 UP 池</span></span>
+          <div class="truncate">
+            <span id="banner-goal-title" class="font-extrabold text-white">DSE 目标成绩 → 消防员梦想</span>
+            <span id="banner-goal-slogan" class="hidden md:inline text-zinc-400 ml-2 text-[11px]">每一抽有效产出都在兑现未来</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="banner-countdown" class="font-black accent-text tabular-nums text-[11px]">距结算 24 天</span>
+          <button id="banner-edit-goal-btn" class="sm:hidden px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[10px] font-bold text-white">✏️ 改目标</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主体内容区 -->
+  <main class="max-w-6xl mx-auto px-3 sm:px-4 pt-3 space-y-3">
+
+    <!-- 桌面端顶部 5 大主导航栏 -->
+    <nav class="hidden sm:flex items-center gap-1.5 bg-white dark:bg-[#1C1E24] p-1.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
+      <button data-tab="today" class="nav-tab-btn flex-1 py-2 rounded-xl text-xs font-black transition">今日委托</button>
+      <button data-tab="cash" class="nav-tab-btn flex-1 py-2 rounded-xl text-xs font-black transition">真钱收支</button>
+      <button data-tab="shop" class="nav-tab-btn flex-1 py-2 rounded-xl text-xs font-black transition">兑换卡池</button>
+      <button data-tab="logs" class="nav-tab-btn flex-1 py-2 rounded-xl text-xs font-black transition">流水 &amp; 同步</button>
+      <button data-tab="custom" class="nav-tab-btn flex-1 py-2 rounded-xl text-xs font-black transition">个人化定制</button>
+    </nav>
+
+    <!-- ================= TAB 1: 今日委托 ================= -->
+    <section id="tab-today" class="tab-panel space-y-3 animate-in">
+
+      <!-- 顶部双币微型看板 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- 真钱微型卡 -->
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">真钱可用余额（隔离现金流）</div>
+              <div id="mini-money-bal" class="text-2xl font-black text-emerald-500 tabular-nums leading-tight">HK$0</div>
+              <div id="mini-money-sub" class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">0 抽 · 累计新收入 HK$0</div>
+            </div>
+            <button data-jump-tab="cash" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 transition">记一笔</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <div class="flex justify-between text-[10px] font-bold mb-1 tabular-nums">
+                <span id="mini-pity1-name" class="text-zinc-500 dark:text-zinc-400 truncate">小保底</span>
+                <span id="mini-pity1-text" class="text-emerald-500">0/90</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div id="mini-pity1-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] font-bold mb-1 tabular-nums">
+                <span id="mini-pity2-name" class="text-zinc-500 dark:text-zinc-400 truncate">大保底</span>
+                <span id="mini-pity2-text" class="text-blue-500">0/180</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div id="mini-pity2-bar" class="h-full bg-blue-500 transition-all" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 学习微型卡 -->
+        <div id="mini-study-card" class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">学习<span class="tok-name">菲林</span>（独立奖励账本）</div>
+              <div class="flex items-baseline gap-2">
+                <span id="mini-study-bal" class="text-2xl font-black accent-text-adaptive tabular-nums leading-tight">0</span>
+                <span id="mini-study-ten-pill" class="hidden text-[10px] font-black px-1.5 py-0.5 rounded accent-bg">可十连!</span>
+              </div>
+              <div id="mini-study-sub" class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">距十连还差 1,600 · 累计总产 0</div>
+            </div>
+            <span id="mini-streak-badge" class="text-[11px] font-black px-2.5 py-1 rounded-lg accent-soft accent-text-adaptive tabular-nums shrink-0">连签 0 天</span>
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] font-bold mb-1 tabular-nums">
+              <span class="text-zinc-500 dark:text-zinc-400">十连进度</span>
+              <span id="mini-ten-text" class="accent-text-adaptive">0 / 1,600</span>
+            </div>
+            <div class="h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div id="mini-ten-bar" class="h-full accent-bg transition-all" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 赛季日历条 -->
+      <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-3 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="prev-day-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-bold hover:opacity-80">&lt;</button>
+            <input type="date" id="date-picker" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-black tabular-nums accent-ring" />
+            <button id="today-btn" class="px-2.5 py-1.5 rounded-lg accent-bg text-xs font-black">今天</button>
+            <button id="next-day-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-bold hover:opacity-80">&gt;</button>
+          </div>
+          <div id="selected-date-label" class="text-xs font-bold text-zinc-500 dark:text-zinc-400">2026-12-23 星期三</div>
+        </div>
+        <div id="season-calendar-strip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- 每日委托 + 高难委托双栏网格 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <!-- 每日委托 -->
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-black flex items-center gap-2">
+              <span class="skew-badge px-1.5 py-0.5 accent-bg text-[10px] font-black"><span>DAILY</span></span>
+              每日委托
+            </h2>
+            <button id="open-add-daily-btn" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-80">+ 新增/管理</button>
+          </div>
+          <div id="daily-tasks-list" class="space-y-2"></div>
+        </div>
+
+        <!-- 高难委托与成就 -->
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-black flex items-center gap-2">
+              <span class="skew-badge px-1.5 py-0.5 bg-orange-500 text-white text-[10px] font-black"><span>HARD</span></span>
+              高难委托与成就
+            </h2>
+            <button id="open-add-hard-btn" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-80">+ 新增</button>
+          </div>
+          <div id="hard-subject-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+          <div id="hard-quests-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+
+      <!-- 当日三件小事复盘 -->
+      <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black">当日三件小事复盘</h3>
+          <span class="text-[10px] font-bold text-zinc-400">自动保存</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <input id="review-1" type="text" placeholder="1. 今天做得不错的一件小事..." class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs accent-ring" />
+          <input id="review-2" type="text" placeholder="2. 攻克的难点或新收获..." class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs accent-ring" />
+          <input id="review-3" type="text" placeholder="3. 明天最重要的第一件事..." class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs accent-ring" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: 真钱收支 ================= -->
+    <section id="tab-cash" class="tab-panel hidden space-y-3 animate-in">
+      <!-- 首次开账向导条 -->
+      <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-black">期初本金与现金流开账</h2>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">清点现金 + 八达通 + 电子钱包总和，当前期初：<strong id="cash-opening-display" class="text-emerald-500 tabular-nums">HK$0</strong></p>
+        </div>
+        <button id="edit-opening-btn" class="px-3 py-1.5 rounded-lg accent-bg text-xs font-black">编辑期初本金</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <!-- 快捷记一笔 -->
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <h3 class="text-sm font-black">快捷记一笔</h3>
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900">
+            <button type="button" data-cash-mode="income" class="cash-mode-btn py-2 rounded-lg text-xs font-black bg-emerald-500 text-white">收入 (+)</button>
+            <button type="button" data-cash-mode="expense" class="cash-mode-btn py-2 rounded-lg text-xs font-black text-zinc-500">支出 (-)</button>
+          </div>
+          <form id="cash-form" class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-zinc-500 mb-1">金额（<span class="cur-sym">HK$</span>）</label>
+                <input id="cash-amount" type="number" step="0.01" min="0.01" placeholder="输入金额" required class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-sm font-bold tabular-nums accent-ring" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-zinc-500 mb-1">分类</label>
+                <select id="cash-category" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold accent-ring"></select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-zinc-500 mb-1">日期</label>
+                <input id="cash-date" type="date" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-zinc-500 mb-1">备注（可选）</label>
+                <input id="cash-note" type="text" placeholder="如：午餐/月卡" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs accent-ring" />
+              </div>
+            </div>
+            <div id="cash-preview" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-dashed border-zinc-300 dark:border-zinc-700 text-xs font-black text-emerald-500 tabular-nums">
+              实时折合：+0 真钱菲林（+0.00 抽）
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl accent-bg font-black text-sm shadow active:scale-[0.99] transition">确认记账</button>
+          </form>
+        </div>
+
+        <!-- 小/大保底 & 预算警戒面板 -->
+        <div class="space-y-3">
+          <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+            <h3 class="text-sm font-black">保底双进度卡</h3>
+            <div id="cash-pity-cards" class="space-y-3"></div>
+          </div>
+          <div id="cash-alert-panel" class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- 原生 Canvas 可视化图表 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+          <h3 class="text-sm font-black mb-2">近 14 天学习<span class="tok-name">菲林</span>与净收支趋势</h3>
+          <canvas id="trend-bar-canvas" class="w-full h-48"></canvas>
+        </div>
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+          <h3 class="text-sm font-black mb-2">本月支出分类占比</h3>
+          <div class="flex flex-col sm:flex-row items-center gap-4">
+            <canvas id="expense-donut-canvas" class="w-40 h-40 shrink-0"></canvas>
+            <div id="expense-donut-legend" class="flex-1 w-full space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: 兑换卡池 ================= -->
+    <section id="tab-shop" class="tab-panel hidden space-y-3 animate-in">
+      <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black">双钥匙兑换卡池</h2>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">兑换只扣「学习可用余额」，绝不动「累计总产」</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right tabular-nums">
+            <div class="text-[10px] text-zinc-500">当前可支配</div>
+            <div id="shop-study-bal" class="text-lg font-black accent-text-adaptive">0 菲林</div>
+          </div>
+          <button id="shop-add-reward-btn" class="px-3 py-2 rounded-xl accent-bg text-xs font-black">+ 新增奖励</button>
+        </div>
+      </div>
+      <div id="shop-lock-banner" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-black"></div>
+      <div id="shop-pools-container" class="space-y-3"></div>
+    </section>
+
+    <!-- ================= TAB 4: 流水 & 同步 ================= -->
+    <section id="tab-logs" class="tab-panel hidden space-y-3 animate-in">
+      <!-- 一键生成 Google Keep 同步文本 -->
+      <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-black">一键生成 Google Keep 同步文本</h3>
+            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">实时读取你的自定义目标、代币名、汇率、余额与最新流水</p>
+          </div>
+          <button id="copy-keep-btn" class="px-4 py-2 rounded-xl accent-bg text-xs font-black active:scale-95 transition">复制 Keep 文本</button>
+        </div>
+        <textarea id="keep-sync-textarea" readonly rows="8" class="w-full p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-mono leading-relaxed focus:outline-none"></textarea>
+      </div>
+
+      <!-- 流水筛选与列表 -->
+      <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-black">全部流水与变更记录</h3>
+          <input id="log-search-input" type="text" placeholder="搜索备注/分类/目标..." class="px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs w-full sm:w-52 accent-ring" />
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <button data-lfilter="all" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold shrink-0">全部</button>
+          <button data-lfilter="money" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold shrink-0">真钱菲林</button>
+          <button data-lfilter="study" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold shrink-0">学习菲林</button>
+          <button data-lfilter="goal" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold shrink-0">目标变更日志</button>
+        </div>
+        <div id="logs-list-container" class="space-y-1.5"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 5: 个人化定制 ================= -->
+    <section id="tab-custom" class="tab-panel hidden space-y-3 animate-in">
+      <!-- 子分区标签 -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <button data-csec="goal" class="csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0">(A) 目标与皮肤</button>
+        <button data-csec="currency" class="csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0">(B) 汇率与风控</button>
+        <button data-csec="tasks" class="csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0">(C) 任务与科目</button>
+        <button data-csec="rewards" class="csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0">(D) 奖励池管理</button>
+        <button data-csec="cats" class="csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0">(E) 收支分类</button>
+        <button data-csec="data" class="csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0">(F) 备份与重置</button>
+      </div>
+
+      <!-- (A) 长期目标与主题皮肤 -->
+      <div id="csec-goal" class="csec-panel space-y-3">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <h3 class="text-sm font-black">当前主线长期目标（修改即时生效，自动写入目标变更日志）</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div><label class="text-[11px] font-bold text-zinc-500">账本标题 / 昵称</label><input id="cfg-app-title" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">当前终极 UP 目标名称</label><input id="cfg-goal-title" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold accent-ring" /></div>
+            <div class="sm:col-span-2"><label class="text-[11px] font-bold text-zinc-500">目标激励标语</label><input id="cfg-goal-slogan" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">赛季名称</label><input id="cfg-season-name" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold accent-ring" /></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] font-bold text-zinc-500">赛季开始</label><input id="cfg-season-start" type="date" class="mt-1 w-full px-2 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs tabular-nums accent-ring" /></div>
+              <div><label class="text-[11px] font-bold text-zinc-500">赛季结束</label><input id="cfg-season-end" type="date" class="mt-1 w-full px-2 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs tabular-nums accent-ring" /></div>
+            </div>
+            <div><label class="text-[11px] font-bold text-zinc-500">赛季学习代币目标</label><input id="cfg-season-study-goal" type="number" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">赛季储蓄目标金额</label><input id="cfg-season-money-goal" type="number" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" /></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="save-goal-btn" class="px-4 py-2 rounded-xl accent-bg text-xs font-black">保存当前目标与赛季</button>
+            <button id="save-as-profile-btn" class="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold">+ 另存为新目标档案</button>
+          </div>
+        </div>
+
+        <!-- 多目标档案一键切换 -->
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <h3 class="text-sm font-black">多目标档案（一键切换主线，绝不清空余额与流水）</h3>
+          <div id="goal-profiles-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- 主题皮肤 -->
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <h3 class="text-sm font-black">外观与主题皮肤（模拟切换 UP 卡池）</h3>
+          <div class="flex flex-wrap items-center gap-2.5" id="theme-swatches">
+            <button data-swatch="yellow" class="px-3 py-2 rounded-xl border border-zinc-700 bg-[#FFE600] text-[#121316] text-xs font-black">明黄 ZZZ</button>
+            <button data-swatch="cyan" class="px-3 py-2 rounded-xl border border-zinc-700 bg-[#00F0FF] text-[#091318] text-xs font-black">荧光青</button>
+            <button data-swatch="orange" class="px-3 py-2 rounded-xl border border-zinc-700 bg-[#FF6B00] text-white text-xs font-black">活力橙</button>
+            <button data-swatch="pink" class="px-3 py-2 rounded-xl border border-zinc-700 bg-[#FF5CA8] text-white text-xs font-black">樱花粉</button>
+            <button data-swatch="mint" class="px-3 py-2 rounded-xl border border-zinc-700 bg-[#00E5A3] text-[#062118] text-xs font-black">薄荷绿</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- (B) 货币名称、汇率与风控规则 -->
+      <div id="csec-currency" class="csec-panel hidden">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <h3 class="text-sm font-black">代币名称、汇率与保底风控</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div><label class="text-[11px] font-bold text-zinc-500">学习代币名称（全站同步）</label><input id="cfg-tok-name" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">货币符号</label><input id="cfg-cur-sym" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">1 抽 = 多少学习代币</label><input id="cfg-per-pull" type="number" min="1" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">1 单位货币 = 多少真钱代币</label><input id="cfg-money-rate" type="number" min="1" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">小保底名称 / 抽数</label><div class="flex gap-1.5 mt-1"><input id="cfg-pity1-name" type="text" class="flex-1 px-2 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs" /><input id="cfg-pity1-pulls" type="number" min="1" class="w-20 px-2 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums" /></div></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">大保底名称 / 抽数</label><div class="flex gap-1.5 mt-1"><input id="cfg-pity2-name" type="text" class="flex-1 px-2 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs" /><input id="cfg-pity2-pulls" type="number" min="1" class="w-20 px-2 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums" /></div></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">月娱乐上限比例 (%)</label><input id="cfg-fun-cap" type="number" min="1" max="100" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">月末蓄水率警戒线 (%)</label><input id="cfg-save-warn" type="number" min="0" max="100" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold tabular-nums accent-ring" /></div>
+            <div><label class="text-[11px] font-bold text-zinc-500">允许最大欠账次数</label><select id="cfg-max-debt" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold"><option value="0">0 次（严禁欠账）</option><option value="1">1 次（先欠后补）</option></select></div>
+          </div>
+          <button id="save-currency-btn" class="px-4 py-2 rounded-xl accent-bg text-xs font-black">保存汇率与风控规则</button>
+        </div>
+      </div>
+
+      <!-- (C) 自定义任务与科目库 -->
+      <div id="csec-tasks" class="csec-panel hidden space-y-3">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between"><h3 class="text-sm font-black">每日委托管理</h3><button id="mgr-add-daily" class="px-2.5 py-1 rounded-lg accent-bg text-[11px] font-black">+ 新增每日委托</button></div>
+          <div id="mgr-daily-list" class="space-y-1.5"></div>
+        </div>
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between"><h3 class="text-sm font-black">高难委托与成就管理</h3><button id="mgr-add-hard" class="px-2.5 py-1 rounded-lg accent-bg text-[11px] font-black">+ 新增高难委托</button></div>
+          <div id="mgr-hard-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- (D) 自定义兑换奖励池 -->
+      <div id="csec-rewards" class="csec-panel hidden">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between"><h3 class="text-sm font-black">兑换奖励池管理</h3><button id="mgr-add-reward" class="px-2.5 py-1 rounded-lg accent-bg text-[11px] font-black">+ 新增奖励</button></div>
+          <div id="mgr-rewards-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- (E) 自定义收支分类 -->
+      <div id="csec-cats" class="csec-panel hidden">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <h3 class="text-sm font-black">收支分类管理</h3>
+          <form id="add-cat-form" class="flex flex-wrap gap-2">
+            <select id="new-cat-type" class="px-2.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-bold">
+              <option value="income">收入</option>
+              <option value="need">支出 [刚需]</option>
+              <option value="fun">支出 [娱乐]</option>
+            </select>
+            <input id="new-cat-name" type="text" placeholder="新分类名称" required class="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs" />
+            <button type="submit" class="px-3 py-2 rounded-xl accent-bg text-xs font-black">+ 添加</button>
+          </form>
+          <div id="mgr-cats-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- (F) 数据持久化、备份与重置 -->
+      <div id="csec-data" class="csec-panel hidden">
+        <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <h3 class="text-sm font-black">数据备份、试玩与安全重置</h3>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">当前存储状态：LocalStorage 实时自动保存（零报错离线可用）。</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="export-json-btn" class="py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-black hover:opacity-85">↓ 导出完整 JSON 备份</button>
+            <label class="py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-black text-center cursor-pointer hover:opacity-85">
+              ↑ 导入 JSON 恢复
+              <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="load-demo-btn" class="py-2.5 px-3 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 text-xs font-black">载入示例数据试玩</button>
+            <button id="reset-config-only-btn" class="py-2.5 px-3 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-black">仅恢复默认目标与规则（保留流水）</button>
+            <button id="reset-all-btn" class="sm:col-span-2 py-2.5 px-3 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-black">完全清空重置（恢复干净开账 HK$0 / 0）</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 手机端底部 5 个固定标签页 -->
+  <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#1C1E24]/95 backdrop-blur border-t border-zinc-800 px-1 py-1.5 flex items-center justify-around">
+    <button data-tab="today" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-bold"><span>委托</span></button>
+    <button data-tab="cash" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-bold"><span>收支</span></button>
+    <button data-tab="shop" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-bold"><span>卡池</span></button>
+    <button data-tab="logs" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-bold"><span>流水</span></button>
+    <button data-tab="custom" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-bold"><span>定制</span></button>
+  </nav>
+
+  <!-- 通用弹窗（编辑/确认/双钥匙校验） -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#1C1E24] w-full max-w-md rounded-2xl p-5 border border-zinc-200 dark:border-zinc-700 shadow-2xl space-y-3 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-black">操作</h3>
+        <button id="modal-close" class="text-zinc-400 hover:text-zinc-200 text-xl font-bold leading-none">&times;</button>
+      </div>
+      <div id="modal-body" class="space-y-2.5 text-xs"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold">取消</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl accent-bg text-xs font-black">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       《DSE & 收支「菲林」双币每日账本（可定制版）》核心状态机
+       ===================================================================== */
+    const STORAGE_KEY = 'dse_film_ledger_custom_v2';
+
+    const DEFAULT_DAILY_TASKS = [
+      { id: 'd_anki', tag: '英文主线', title: 'Anki 当日复习与新词清零', reward: 30, isCounter: false, enabled: true },
+      { id: 'd_eng_read', tag: '英文主线', title: '阅读 3 页英文并摘生词入 Anki', reward: 30, isCounter: false, enabled: true },
+      { id: 'd_chi_5q', tag: '中文定时', title: '早 9:00 中文 5 题完成且彻底弄懂错题', reward: 40, isCounter: false, enabled: true },
+      { id: 'd_pomo', tag: '通用产出', title: '严格不碰手机的番茄钟（必须有产出）', reward: 40, isCounter: true, enabled: true },
+      { id: 'd_strength', tag: '体能备赛', title: '力量 5 次 + 30 秒平板支撑', reward: 20, isCounter: false, enabled: true },
+      { id: 'd_run', tag: '体能备赛', title: '当天跑步训练', reward: 60, isCounter: false, enabled: true },
+      { id: 'd_morning', tag: '早间纪律', title: '醒后 30 分钟内温水/晒太阳/叠被子，不碰游戏短剧', reward: 20, isCounter: false, enabled: true },
+      { id: 'd_night', tag: '晚间纪律', title: '晚间收尾（练琴5m+拉伸10m+复盘+呼吸）且22:00前停游', reward: 40, isCounter: false, enabled: true },
+    ];
+
+    const DEFAULT_HARD_QUESTS = [
+      { id: 'h_eng_w', subject: '英文 (1.5x)', title: '完成 Writing/Paper 1 并订正生词句型入 Anki', reward: 240, enabled: true },
+      { id: 'h_eng_7', subject: '英文 (1.5x)', title: '连续 7 天 Anki + 阅读不断签', reward: 320, enabled: true },
+      { id: 'h_chi_r', subject: '中文', title: '闭卷默写/通关 1 篇范文或文言文考点', reward: 160, enabled: true },
+      { id: 'h_chi_p', subject: '中文', title: '阅读/写作练习并订正', reward: 240, enabled: true },
+      { id: 'h_math_t', subject: '数学', title: '攻克 1 个高频错题题型 + 2 道变式', reward: 160, enabled: true },
+      { id: 'h_math_p', subject: '数学', title: '掐表完成 Paper 1/2 并订正', reward: 320, enabled: true },
+      { id: 'h_hist_r', subject: '中史 & 历史', title: '闭卷复述专题/朝代脉络与评价', reward: 160, enabled: true },
+      { id: 'h_hist_e', subject: '中史 & 历史', title: '资料题/论述题对照 Marking Scheme 补齐得分点', reward: 240, enabled: true },
+      { id: 'h_geo_f', subject: '地理 & 公社', title: '闭卷整理课题概念/案例框架', reward: 160, enabled: true },
+      { id: 'h_geo_d', subject: '地理 & 公社', title: '数据题/长题对照评分标准订正', reward: 200, enabled: true },
+      { id: 'h_sr', subject: '成就加成', title: '间隔提取加成（第 1/3/7 天无提示答对）', reward: 80, enabled: true },
+      { id: 'h_week', subject: '成就加成', title: '周全勤大满贯（本周 5 天达成核心委托）', reward: 480, enabled: true },
+    ];
+
+    const DEFAULT_REWARDS = [
+      { id: 'r_short', pool: 'permanent', emoji: '🎬', name: '30 分钟短剧/短视频或 1 局《王者》', cost: 160, moneyRef: 0, allowDebt: false },
+      { id: 'r_wz3', pool: 'permanent', emoji: '🎮', name: '与朋友打 3 局《王者》', cost: 320, moneyRef: 0, allowDebt: false },
+      { id: 'r_wz_pass', pool: 'permanent', emoji: '🎫', name: '周末 5–7 局《王者》开黑通行证', cost: 480, moneyRef: 0, allowDebt: true },
+      { id: 'r_mcd', pool: 'limited', emoji: '🍟', name: '麦当劳加餐券或周末半天放空令', cost: 1600, moneyRef: 0, allowDebt: false },
+      { id: 'r_pass', pool: 'limited', emoji: '🌙', name: '小月卡额度（《原神》/《绝区零》二选一）', cost: 2400, moneyRef: 38, allowDebt: false },
+      { id: 'r_item', pool: 'limited', emoji: '🎁', name: '心愿小物 / 书籍 / 跑步配件', cost: 4800, moneyRef: 100, allowDebt: false },
+      { id: 'r_5km', pool: 'season', emoji: '🏅', name: '完成渣马 5km 且累计达标大额心愿奖励', cost: 9600, moneyRef: 0, allowDebt: false },
+    ];
+
+    const DEFAULT_GOAL_PROFILES = [
+      { id: 'gp_dse', title: 'DSE 目标成绩 → 消防员梦想', slogan: '每一抽有效产出都在兑现未来', seasonName: 'S1 赛季（冲刺渣马 5km）', start: '2026-12-23', end: '2027-01-16', studyGoal: 9600, moneyGoal: 1800 },
+      { id: 'gp_after', title: '考试后体能强化 & 雅思备考', slogan: '保持节奏，解锁下一阶段', seasonName: 'S2 赛季', start: '2027-05-01', end: '2027-06-30', studyGoal: 12000, moneyGoal: 2500 },
+      { id: 'gp_gear', title: '假期攒钱买心仪装备', slogan: '管住散抽，稳步直奔大保底', seasonName: 'S3 储蓄季', start: '2027-07-01', end: '2027-08-31', studyGoal: 8000, moneyGoal: 3000 },
+    ];
+
+    function createDefaultConfig() {
+      return {
+        appTitle: 'DSE & 收支「菲林」双币账本',
+        activeGoalId: 'gp_dse',
+        goalTitle: 'DSE 目标成绩 → 消防员梦想',
+        goalSlogan: '每一抽有效产出都在兑现未来',
+        seasonName: 'S1 赛季（冲刺渣马 5km）',
+        seasonStart: '2026-12-23',
+        seasonEnd: '2027-01-16',
+        seasonStudyGoal: 9600,
+        seasonMoneyGoal: 1800,
+        themeColor: 'yellow',
+        darkMode: true,
+        tokenName: '菲林',
+        currencySymbol: 'HK$',
+        perPull: 160,
+        moneyRate: 16,
+        pity1Name: '小保底',
+        pity1Pulls: 90,
+        pity2Name: '大保底',
+        pity2Pulls: 180,
+        funCapPct: 10,
+        saveWarnPct: 20,
+        maxDebtCount: 1,
+        openingBalance: 0,
+      };
+    }
+
+    function createEmptyState() {
+      return {
+        config: createDefaultConfig(),
+        goalProfiles: JSON.parse(JSON.stringify(DEFAULT_GOAL_PROFILES)),
+        dailyTasks: JSON.parse(JSON.stringify(DEFAULT_DAILY_TASKS)),
+        hardQuests: JSON.parse(JSON.stringify(DEFAULT_HARD_QUESTS)),
+        rewards: JSON.parse(JSON.stringify(DEFAULT_REWARDS)),
+        categories: {
+          income: ['固定零用钱', '兼职收入', '利是/奖金', '闲置转卖'],
+          need: ['餐饮三餐', '交通八达通', '通讯订阅', '文具学习', '跑步耗材'],
+          fun: ['零食加餐', '游戏月卡/氪金', '朋友社交', '心愿小物']
+        },
+        selectedDate: '2026-12-23',
+        days: {},
+        logs: [], // type: money_income | money_need | money_fun | study_earn | study_spend | goal_change
+      };
+    }
+
+    let state = loadState();
+    let activeTab = 'today';
+    let activeCSec = 'goal';
+    let cashMode = 'income';
+    let hardFilter = '全部';
+    let logFilter = 'all';
+    let modalConfirmCb = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createEmptyState();
+        const p = JSON.parse(raw);
+        return {
+          ...createEmptyState(),
+          ...p,
+          config: { ...createDefaultConfig(), ...(p.config || {}) },
+        };
+      } catch (e) {
+        return createEmptyState();
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    // 稳健四舍五入，防止 0.1+0.2 浮点误差
+    function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function fmtNum(n) { return Number(n || 0).toLocaleString('zh-CN'); }
+    function fmtCur(n) {
+      const v = r2(n);
+      const sym = state.config.currencySymbol || 'HK$';
+      return `${v < 0 ? '-' : ''}${sym}${Math.abs(v).toFixed(2).replace(/\.00$/, '')}`;
+    }
+    function addDays(dateStr, delta) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function diffDays(a, b) {
+      return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+    }
+    function ensureDay(d) {
+      if (!state.days[d]) state.days[d] = { tasks: {}, counters: {}, review: ['', '', ''] };
+      if (!state.days[d].tasks) state.days[d].tasks = {};
+      if (!state.days[d].counters) state.days[d].counters = {};
+      return state.days[d];
+    }
+
+    function toast(msg, type = 'accent') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'money' ? 'bg-emerald-500 text-white'
+        : type === 'warn' ? 'bg-rose-500 text-white'
+        : 'accent-bg';
+      el.className = `${cls} px-4 py-2 rounded-xl shadow-xl text-xs font-black animate-in`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2000);
+    }
+
+    function openModal({ title, bodyHTML, confirmText = '确认', onConfirm }) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHTML;
+      document.getElementById('modal-confirm').textContent = confirmText;
+      modalConfirmCb = onConfirm;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      modalConfirmCb = null;
+    }
+
+    // 核心统计引擎
+    function calcTotals() {
+      const cfg = state.config;
+      const moneyUnitPerPull = cfg.perPull / cfg.moneyRate; // 例如 160/16 = HK$10 = 1 抽
+      let totalIn = 0, totalNeed = 0, totalFun = 0;
+      const curMonth = state.selectedDate.slice(0, 7);
+      let mIn = 0, mExp = 0, mFun = 0;
+      const mCat = {};
+
+      let studyEarned = 0, studySpent = 0;
+      Object.values(state.days).forEach(d => {
+        state.dailyTasks.forEach(t => {
+          if (t.isCounter) studyEarned += (Number(d.counters?.[t.id]) || 0) * t.reward;
+          else if (d.tasks?.[t.id]) studyEarned += t.reward;
+        });
+      });
+
+      state.logs.forEach(l => {
+        const isM = l.date && l.date.startsWith(curMonth);
+        if (l.type === 'money_income') { totalIn = r2(totalIn + l.amountMoney); if (isM) mIn = r2(mIn + l.amountMoney); }
+        else if (l.type === 'money_need') { totalNeed = r2(totalNeed + l.amountMoney); if (isM) { mExp = r2(mExp + l.amountMoney); mCat[l.category] = r2((mCat[l.category] || 0) + l.amountMoney); } }
+        else if (l.type === 'money_fun') { totalFun = r2(totalFun + l.amountMoney); if (isM) { mExp = r2(mExp + l.amountMoney); mFun = r2(mFun + l.amountMoney); mCat[l.category] = r2((mCat[l.category] || 0) + l.amountMoney); } }
+        else if (l.type === 'study_earn') studyEarned += Number(l.amountFilm || 0);
+        else if (l.type === 'study_spend') studySpent += Number(l.amountFilm || 0);
+      });
+
+      const moneyBal = r2((Number(cfg.openingBalance) || 0) + totalIn - totalNeed - totalFun);
+      const moneyPulls = r2(moneyBal / moneyUnitPerPull);
+      const studyBal = studyEarned - studySpent;
+
+      // 英文/通用连签天数（前 2 条启用任务完成或当日有任意打卡即连签）
+      let streak = 0;
+      let cur = state.selectedDate;
+      for (let i = 0; i < 365; i++) {
+        const d = state.days[cur];
+        const anyDone = d && (Object.values(d.tasks || {}).some(Boolean) || Object.values(d.counters || {}).some(v => v > 0));
+        if (anyDone) { streak++; cur = addDays(cur, -1); } else break;
+      }
+
+      const mNet = r2(mIn - mExp);
+      const saveRate = mIn > 0 ? r2((mNet / mIn) * 100) : null;
+      const funRate = mIn > 0 ? r2((mFun / mIn) * 100) : null;
+      return {
+        moneyUnitPerPull, moneyBal, moneyPulls, totalIn,
+        studyEarned, studySpent, studyBal, streak,
+        curMonth, mIn, mExp, mFun, mNet, mCat, saveRate, funRate
+      };
+    }
+
+    function applyTheme() {
+      document.body.dataset.theme = state.config.themeColor || 'yellow';
+      const isDark = !!state.config.darkMode;
+      document.documentElement.classList.toggle('dark', isDark);
+      document.documentElement.classList.toggle('light', !isDark);
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+    }
+
+    function renderHeader() {
+      const cfg = state.config;
+      document.getElementById('header-app-title').textContent = cfg.appTitle;
+      document.getElementById('header-season-sub').textContent = `${cfg.seasonName} · ${cfg.seasonStart} 至 ${cfg.seasonEnd}`;
+      document.getElementById('banner-goal-title').textContent = cfg.goalTitle;
+      document.getElementById('banner-goal-slogan').textContent = cfg.goalSlogan;
+      const rem = diffDays(state.selectedDate, cfg.seasonEnd);
+      document.getElementById('banner-countdown').textContent = rem >= 0 ? `距结算 ${rem} 天` : `已超出 ${Math.abs(rem)} 天`;
+      document.querySelectorAll('.tok-name').forEach(el => el.textContent = cfg.tokenName);
+      document.querySelectorAll('.cur-sym').forEach(el => el.textContent = cfg.currencySymbol);
+    }
+
+    function renderToday() {
+      const cfg = state.config;
+      const t = calcTotals();
+      const tenPull = cfg.perPull * 10;
+
+      // 顶部微型看板
+      document.getElementById('mini-money-bal').textContent = fmtCur(t.moneyBal);
+      document.getElementById('mini-money-bal').className = `text-2xl font-black tabular-nums leading-tight ${t.moneyBal < 0 ? 'text-rose-500' : 'text-emerald-500'}`;
+      document.getElementById('mini-money-sub').textContent = `${t.moneyPulls.toFixed(1)} 抽 · 累计新收入 ${fmtCur(t.totalIn)}`;
+
+      document.getElementById('mini-pity1-name').textContent = cfg.pity1Name;
+      document.getElementById('mini-pity1-text').textContent = `${Math.max(0, t.moneyPulls).toFixed(0)}/${cfg.pity1Pulls}`;
+      document.getElementById('mini-pity1-bar').style.width = `${Math.max(0, Math.min(100, (t.moneyPulls / cfg.pity1Pulls) * 100))}%`;
+
+      document.getElementById('mini-pity2-name').textContent = cfg.pity2Name;
+      document.getElementById('mini-pity2-text').textContent = `${Math.max(0, t.moneyPulls).toFixed(0)}/${cfg.pity2Pulls}`;
+      document.getElementById('mini-pity2-bar').style.width = `${Math.max(0, Math.min(100, (t.moneyPulls / cfg.pity2Pulls) * 100))}%`;
+
+      const sbEl = document.getElementById('mini-study-bal');
+      sbEl.textContent = fmtNum(t.studyBal);
+      sbEl.classList.remove('num-pop'); void sbEl.offsetWidth; sbEl.classList.add('num-pop');
+      const remTen = Math.max(0, tenPull - t.studyBal);
+      document.getElementById('mini-study-sub').textContent = `${t.studyBal < 0 ? '欠账状态' : (remTen === 0 ? '已可十连！' : `距十连差 ${fmtNum(remTen)}`)} · 累计总产 ${fmtNum(t.studyEarned)}`;
+      document.getElementById('mini-streak-badge').textContent = `连签 ${t.streak} 天`;
+      document.getElementById('mini-ten-text').textContent = `${fmtNum(Math.max(0, t.studyBal))} / ${fmtNum(tenPull)}`;
+      document.getElementById('mini-ten-bar').style.width = `${Math.max(0, Math.min(100, (t.studyBal / tenPull) * 100))}%`;
+      document.getElementById('mini-study-ten-pill').classList.toggle('hidden', t.studyBal < tenPull);
+      document.getElementById('mini-study-card').classList.toggle('ten-pull-ready', t.studyBal >= tenPull);
+
+      // 日期与赛季日历条
+      document.getElementById('date-picker').value = state.selectedDate;
+      const wk = ['日', '一', '二', '三', '四', '五', '六'][new Date(state.selectedDate + 'T00:00:00').getDay()];
+      document.getElementById('selected-date-label').textContent = `${state.selectedDate} 星期${wk}`;
+      const strip = document.getElementById('season-calendar-strip');
+      let c = cfg.seasonStart;
+      const cells = [];
+      let safety = 0;
+      while (c <= cfg.seasonEnd && safety < 120) {
+        const sel = c === state.selectedDate;
+        const dObj = state.days[c];
+        const hasStudy = dObj && (Object.values(dObj.tasks || {}).some(Boolean) || Object.values(dObj.counters || {}).some(v => v > 0));
+        const hasMoney = state.logs.some(l => l.date === c && l.type.startsWith('money_'));
+        cells.push(`
+          <button data-cdate="${c}" class="shrink-0 w-12 py-1.5 rounded-xl border text-center transition ${sel ? 'accent-bg border-transparent font-black shadow' : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 font-bold'}">
+            <div class="text-[10px] tabular-nums">${c.slice(5)}</div>
+            <div class="flex justify-center gap-1 mt-1 h-1.5">
+              ${hasStudy ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>' : ''}
+              ${hasMoney ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' : ''}
+            </div>
+          </button>
+        `);
+        c = addDays(c, 1); safety++;
+      }
+      strip.innerHTML = cells.join('');
+      strip.querySelectorAll('[data-cdate]').forEach(b => b.addEventListener('click', () => { state.selectedDate = b.dataset.cdate; saveState(); renderAll(); }));
+
+      // 每日委托清单
+      const day = ensureDay(state.selectedDate);
+      const dList = document.getElementById('daily-tasks-list');
+      dList.innerHTML = state.dailyTasks.filter(x => x.enabled !== false).map(task => {
+        if (task.isCounter) {
+          const cnt = Number(day.counters[task.id]) || 0;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded accent-soft accent-text-adaptive">${esc(task.tag)}</span>
+                  <span class="text-xs font-bold">${esc(task.title)}</span>
+                </div>
+                <div class="text-[10px] text-zinc-400 mt-0.5 tabular-nums">+${task.reward}/次 · 今日 +${cnt * task.reward} ${esc(cfg.tokenName)}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-cnt-id="${task.id}" data-cnt-d="-1" class="w-7 h-7 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-black">-</button>
+                <span class="w-6 text-center text-xs font-black tabular-nums">${cnt}</span>
+                <button data-cnt-id="${task.id}" data-cnt-d="1" class="w-7 h-7 rounded-lg accent-bg font-black">+</button>
+              </div>
+            </div>
+          `;
+        }
+        const ck = !!day.tasks[task.id];
+        return `
+          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${ck ? 'accent-soft accent-border' : 'bg-zinc-50 dark:bg-zinc-900/70 border-zinc-200 dark:border-zinc-800'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" data-dt-id="${task.id}" ${ck ? 'checked' : ''} class="w-4 h-4 accent-yellow-400 shrink-0" />
+              <div class="min-w-0">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 mr-1">${esc(task.tag)}</span>
+                <span class="text-xs font-bold ${ck ? 'line-through text-zinc-400' : ''}">${esc(task.title)}</span>
+              </div>
+            </div>
+            <span class="text-xs font-black accent-text-adaptive tabular-nums shrink-0">+${task.reward}</span>
+          </label>
+        `;
+      }).join('');
+
+      dList.querySelectorAll('[data-dt-id]').forEach(cb => cb.addEventListener('change', () => {
+        const task = state.dailyTasks.find(x => x.id === cb.dataset.dtId);
+        day.tasks[task.id] = cb.checked;
+        saveState();
+        toast(cb.checked ? `+${task.reward} 学习${cfg.tokenName}!` : `已撤销 ${task.title}`);
+        renderAll();
+      }));
+      dList.querySelectorAll('[data-cnt-id]').forEach(btn => btn.addEventListener('click', () => {
+        const task = state.dailyTasks.find(x => x.id === btn.dataset.cntId);
+        const delta = Number(btn.dataset.cntD);
+        const nv = Math.max(0, (Number(day.counters[task.id]) || 0) + delta);
+        if (nv === (Number(day.counters[task.id]) || 0)) return;
+        day.counters[task.id] = nv;
+        saveState();
+        toast(delta > 0 ? `+${task.reward} 学习${cfg.tokenName}! (×${nv})` : '已减 1 次');
+        renderAll();
+      }));
+
+      // 高难委托筛选与渲染
+      const subjects = ['全部', ...Array.from(new Set(state.hardQuests.filter(x => x.enabled !== false).map(x => x.subject)))];
+      const sf = document.getElementById('hard-subject-filters');
+      sf.innerHTML = subjects.map(s => `<button data-hs="${esc(s)}" class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${s === hardFilter ? 'accent-bg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">${esc(s)}</button>`).join('');
+      sf.querySelectorAll('[data-hs]').forEach(b => b.addEventListener('click', () => { hardFilter = b.dataset.hs; renderToday(); }));
+
+      const hList = document.getElementById('hard-quests-list');
+      const visibleHard = state.hardQuests.filter(x => x.enabled !== false && (hardFilter === '全部' || x.subject === hardFilter));
+      hList.innerHTML = visibleHard.map(q => `
+        <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold text-orange-500">${esc(q.subject)}</div>
+            <div class="text-xs font-bold leading-snug">${esc(q.title)}</div>
+          </div>
+          <button data-hq-id="${q.id}" class="px-2.5 py-1.5 rounded-lg accent-bg text-[11px] font-black tabular-nums shrink-0">+${q.reward}</button>
+        </div>
+      `).join('');
+      hList.querySelectorAll('[data-hq-id]').forEach(b => b.addEventListener('click', () => {
+        const q = state.hardQuests.find(x => x.id === b.dataset.hqId);
+        state.logs.unshift({
+          id: 'l_' + Date.now() + Math.random().toString(36).slice(2, 5),
+          date: state.selectedDate, type: 'study_earn', amountMoney: 0, amountFilm: q.reward,
+          category: q.subject, title: q.title, note: ''
+        });
+        saveState();
+        toast(`+${q.reward} 学习${cfg.tokenName}! (${q.subject})`);
+        renderAll();
+      }));
+
+      // 复盘回填
+      const rv = day.review || ['', '', ''];
+      document.getElementById('review-1').value = rv[0] || '';
+      document.getElementById('review-2').value = rv[1] || '';
+      document.getElementById('review-3').value = rv[2] || '';
+    }
+
+    function renderCash() {
+      const cfg = state.config;
+      const t = calcTotals();
+      document.getElementById('cash-opening-display').textContent = fmtCur(cfg.openingBalance);
+      document.getElementById('cash-date').value = state.selectedDate;
+
+      // 分类选项
+      const sel = document.getElementById('cash-category');
+      if (cashMode === 'income') {
+        sel.innerHTML = state.categories.income.map(c => `<option value="income:${esc(c)}">[收入] ${esc(c)}</option>`).join('');
+      } else {
+        sel.innerHTML = [
+          ...state.categories.need.map(c => `<option value="need:${esc(c)}">[刚需] ${esc(c)}</option>`),
+          ...state.categories.fun.map(c => `<option value="fun:${esc(c)}">[娱乐] ${esc(c)}</option>`)
+        ].join('');
+      }
+      updateCashPreview();
+
+      // 保底进度卡
+      const p1Money = r2(cfg.pity1Pulls * t.moneyUnitPerPull);
+      const p2Money = r2(cfg.pity2Pulls * t.moneyUnitPerPull);
+      const p1Pct = Math.max(0, Math.min(100, (t.moneyPulls / cfg.pity1Pulls) * 100));
+      const p2Pct = Math.max(0, Math.min(100, (t.moneyPulls / cfg.pity2Pulls) * 100));
+      document.getElementById('cash-pity-cards').innerHTML = `
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-1 tabular-nums"><span>${esc(cfg.pity1Name)}（${fmtCur(p1Money)}）</span><span class="text-emerald-500">${Math.max(0, t.moneyPulls).toFixed(1)} / ${cfg.pity1Pulls} 抽</span></div>
+          <div class="h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${p1Pct}%"></div></div>
+          <div class="text-[11px] text-zinc-500 mt-1 tabular-nums">还差 ${fmtCur(Math.max(0, p1Money - t.moneyBal))}</div>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-1 tabular-nums"><span>${esc(cfg.pity2Name)}（${fmtCur(p2Money)}）</span><span class="text-blue-500">${Math.max(0, t.moneyPulls).toFixed(1)} / ${cfg.pity2Pulls} 抽</span></div>
+          <div class="h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full bg-blue-500" style="width:${p2Pct}%"></div></div>
+          <div class="text-[11px] text-zinc-500 mt-1 tabular-nums">还差 ${fmtCur(Math.max(0, p2Money - t.moneyBal))}</div>
+        </div>
+      `;
+
+      // 预算警戒面板
+      const funWarn = t.funRate !== null && t.funRate > cfg.funCapPct;
+      const saveWarn = t.saveRate !== null && t.saveRate < cfg.saveWarnPct;
+      const negWarn = t.moneyBal < 0;
+      document.getElementById('cash-alert-panel').innerHTML = `
+        <div class="font-black text-sm">风控警戒面板（${t.curMonth}）</div>
+        <div class="flex justify-between tabular-nums"><span>本月娱乐占比（上限 ${cfg.funCapPct}%）</span><span class="font-black ${funWarn ? 'text-rose-500' : 'text-emerald-500'}">${t.funRate === null ? '--' : t.funRate + '%'}${funWarn ? ' ⚠超线' : ''}</span></div>
+        <div class="flex justify-between tabular-nums"><span>本月蓄水率（警戒线 ${cfg.saveWarnPct}%）</span><span class="font-black ${saveWarn ? 'text-orange-500' : 'text-emerald-500'}">${t.saveRate === null ? '--' : t.saveRate + '%'}${saveWarn ? ' ⚠偏低' : ''}</span></div>
+        ${negWarn ? '<div class="p-2 rounded-lg bg-rose-500/15 text-rose-500 font-black">⚠ 真钱余额为负，双钥匙校验将锁定涉及真钱的娱乐兑换！</div>' : ''}
+      `;
+
+      drawCharts(t);
+    }
+
+    function updateCashPreview() {
+      const amt = parseFloat(document.getElementById('cash-amount').value) || 0;
+      const film = Math.round(amt * state.config.moneyRate);
+      const pulls = r2(film / state.config.perPull);
+      const sign = cashMode === 'income' ? '+' : '-';
+      const el = document.getElementById('cash-preview');
+      el.textContent = `实时折合：${sign}${fmtNum(film)} 真钱${state.config.tokenName}（${sign}${pulls.toFixed(2)} 抽）`;
+      el.className = `px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-dashed border-zinc-300 dark:border-zinc-700 text-xs font-black tabular-nums ${cashMode === 'income' ? 'text-emerald-500' : 'text-rose-500'}`;
+    }
+
+    function drawCharts(t) {
+      // 近 14 天趋势柱状图（原生 Canvas）
+      const c1 = document.getElementById('trend-bar-canvas');
+      if (c1) {
+        const ctx = c1.getContext('2d');
+        const W = c1.clientWidth || 320, H = c1.clientHeight || 190;
+        c1.width = W * 2; c1.height = H * 2; ctx.scale(2, 2);
+        ctx.clearRect(0, 0, W, H);
+        const dates = [];
+        for (let i = 13; i >= 0; i--) dates.push(addDays(state.selectedDate, -i));
+        const vals = dates.map(d => {
+          let s = 0;
+          const obj = state.days[d];
+          if (obj) state.dailyTasks.forEach(tk => s += tk.isCounter ? (obj.counters?.[tk.id] || 0) * tk.reward : (obj.tasks?.[tk.id] ? tk.reward : 0));
+          state.logs.filter(l => l.date === d && l.type === 'study_earn').forEach(l => s += l.amountFilm || 0);
+          return s;
+        });
+        const maxV = Math.max(100, ...vals);
+        const bw = (W - 24) / 14;
+        const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#FFE600';
+        dates.forEach((d, idx) => {
+          const h = (vals[idx] / maxV) * (H - 36);
+          ctx.fillStyle = accent;
+          ctx.fillRect(14 + idx * bw + 2, H - 22 - h, Math.max(4, bw - 5), h);
+          if (idx % 2 === 0) {
+            ctx.fillStyle = '#888'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(d.slice(8), 14 + idx * bw + bw / 2, H - 8);
+          }
+        });
+      }
+
+      // 支出分类占比环形图
+      const c2 = document.getElementById('expense-donut-canvas');
+      const legend = document.getElementById('expense-donut-legend');
+      if (c2 && legend) {
+        const ctx = c2.getContext('2d');
+        const S = 160; c2.width = S * 2; c2.height = S * 2; ctx.scale(2, 2);
+        ctx.clearRect(0, 0, S, S);
+        const entries = Object.entries(t.mCat).sort((a, b) => b[1] - a[1]);
+        const colors = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
+        if (entries.length === 0) {
+          ctx.beginPath(); ctx.arc(80, 80, 56, 0, Math.PI * 2); ctx.lineWidth = 22; ctx.strokeStyle = '#3f3f46'; ctx.stroke();
+          legend.innerHTML = '<div class="text-zinc-400">本月暂无支出记录</div>';
+        } else {
+          let ang = -Math.PI / 2;
+          entries.forEach(([k, v], i) => {
+            const slice = (v / t.mExp) * Math.PI * 2;
+            ctx.beginPath(); ctx.arc(80, 80, 56, ang, ang + slice); ctx.lineWidth = 22;
+            ctx.strokeStyle = colors[i % colors.length]; ctx.stroke();
+            ang += slice;
+          });
+          legend.innerHTML = entries.map(([k, v], i) => `
+            <div class="flex items-center justify-between tabular-nums">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${colors[i % colors.length]}"></span>${esc(k)}</span>
+              <span class="font-bold">${fmtCur(v)} (${((v / t.mExp) * 100).toFixed(0)}%)</span>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function renderShop() {
+      const cfg = state.config;
+      const t = calcTotals();
+      document.getElementById('shop-study-bal').textContent = `${fmtNum(t.studyBal)} ${cfg.tokenName}`;
+      const inDebt = t.studyBal < 0;
+      const lockB = document.getElementById('shop-lock-banner');
+      lockB.classList.toggle('hidden', !inDebt);
+      lockB.textContent = `⚠ 当前学习${cfg.tokenName}余额为负（欠账中），常驻池已锁定，请先学习还清后再兑换！`;
+
+      const pools = [
+        { key: 'permanent', title: '常驻池（日常零愧疚放松）' },
+        { key: 'limited', title: '短期限定池（攒十连一口气兑）' },
+        { key: 'season', title: '赛季节点池（长期节点结算）' },
+      ];
+      const box = document.getElementById('shop-pools-container');
+      box.innerHTML = pools.map(p => {
+        const items = state.rewards.filter(r => r.pool === p.key);
+        return `
+          <div class="bg-white dark:bg-[#1C1E24] rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-black">${p.title}</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${items.map(r => {
+                const locked = inDebt && p.key === 'permanent';
+                const canDebt = !inDebt && r.allowDebt && cfg.maxDebtCount > 0;
+                const enough = t.studyBal >= r.cost;
+                const dis = locked || (!enough && !canDebt);
+                return `
+                  <div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-2">
+                    <div>
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="text-xs font-black">${esc(r.emoji)} ${esc(r.name)}</div>
+                        <button data-edit-reward="${r.id}" class="text-[10px] text-zinc-400 hover:text-yellow-400 shrink-0">编辑</button>
+                      </div>
+                      <div class="text-[10px] text-zinc-500 mt-1 tabular-nums">
+                        消耗 ${fmtNum(r.cost)} ${esc(cfg.tokenName)} (${(r.cost / cfg.perPull).toFixed(1)}抽)
+                        ${r.moneyRef > 0 ? `<span class="text-amber-500 font-bold"> + 双钥匙 ${fmtCur(r.moneyRef)}</span>` : ''}
+                      </div>
+                    </div>
+                    <button data-redeem="${r.id}" ${dis ? 'disabled' : ''} class="w-full py-2 rounded-lg text-xs font-black transition ${dis ? 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed' : 'accent-bg active:scale-95'}">
+                      ${locked ? '欠账已锁定' : `-${fmtNum(r.cost)} 兑换`}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-edit-reward]').forEach(b => b.addEventListener('click', () => openRewardEditor(b.dataset.editReward)));
+      box.querySelectorAll('[data-redeem]').forEach(b => b.addEventListener('click', () => {
+        const r = state.rewards.find(x => x.id === b.dataset.redeem);
+        const key1 = t.studyBal >= r.cost || (t.studyBal >= 0 && r.allowDebt && cfg.maxDebtCount > 0);
+        const needMoney = Number(r.moneyRef || 0) > 0;
+        const projFun = t.mFun + (r.moneyRef || 0);
+        const projFunRate = t.mIn > 0 ? (projFun / t.mIn) * 100 : 0;
+        const key2 = !needMoney || (t.moneyBal >= r.moneyRef && projFunRate <= cfg.funCapPct);
+        const bothOk = key1 && key2;
+        openModal({
+          title: needMoney ? `🔐 双钥匙校验：${r.name}` : `确认兑换：${r.name}`,
+          bodyHTML: `
+            <div class="space-y-1.5 tabular-nums">
+              <div>钥匙① 学习${esc(cfg.tokenName)}：${key1 ? '<span class="text-emerald-500 font-black">✓ 通过</span>' : '<span class="text-rose-500 font-black">✗ 不足</span>'}（当前 ${fmtNum(t.studyBal)} / 需 ${fmtNum(r.cost)}）</div>
+              ${needMoney ? `<div>钥匙② 真钱预算：${key2 ? '<span class="text-emerald-500 font-black">✓ 通过</span>' : '<span class="text-rose-500 font-black">✗ 未通过</span>'}（余额 ${fmtCur(t.moneyBal)} / 需 ${fmtCur(r.moneyRef)}）</div>` : ''}
+              <div class="text-[11px] text-zinc-400 pt-1">提示：只扣可用余额，累计总产不变。${needMoney ? '确认将同步记一笔真钱 [娱乐] 支出。' : ''}</div>
+            </div>
+          `,
+          confirmText: bothOk ? '确认兑换' : '条件未满足',
+          onConfirm: () => {
+            if (!bothOk) { toast('双钥匙未全部亮绿灯，无法兑换', 'warn'); return; }
+            state.logs.unshift({
+              id: 'l_' + Date.now(), date: state.selectedDate, type: 'study_spend',
+              amountMoney: 0, amountFilm: r.cost, category: '卡池兑换', title: `兑换：${r.name}`, note: ''
+            });
+            if (needMoney) {
+              state.logs.unshift({
+                id: 'lm_' + (Date.now() + 1), date: state.selectedDate, type: 'money_fun',
+                amountMoney: r.moneyRef, amountFilm: Math.round(r.moneyRef * cfg.moneyRate),
+                category: '娱乐兑换', title: `双钥匙兑换：${r.name}`, note: ''
+              });
+            }
+            saveState();
+            toast(`🎉 兑换成功：${r.name}`);
+            renderAll();
+          }
+        });
+      }));
+    }
+
+    function renderLogs() {
+      const cfg = state.config;
+      const t = calcTotals();
+      const q = (document.getElementById('log-search-input').value || '').trim().toLowerCase();
+      document.querySelectorAll('.log-filter-btn').forEach(b => {
+        b.className = `log-filter-btn px-3 py-1 rounded-full text-xs font-bold shrink-0 ${b.dataset.lfilter === logFilter ? 'accent-bg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}`;
+      });
+      const rows = state.logs.filter(l => {
+        if (logFilter === 'money' && !l.type.startsWith('money_')) return false;
+        if (logFilter === 'study' && !l.type.startsWith('study_')) return false;
+        if (logFilter === 'goal' && l.type !== 'goal_change') return false;
+        if (!q) return true;
+        return `${l.date} ${l.title} ${l.category} ${l.note}`.toLowerCase().includes(q);
+      });
+      const box = document.getElementById('logs-list-container');
+      box.innerHTML = rows.length === 0 ? '<div class="text-center py-6 text-xs text-zinc-400">暂无匹配记录</div>' : rows.map(l => {
+        const badge = l.type === 'money_income' ? ['收入', 'text-emerald-500', `+${fmtCur(l.amountMoney)}`]
+          : l.type === 'money_need' ? ['刚需', 'text-blue-400', `-${fmtCur(l.amountMoney)}`]
+          : l.type === 'money_fun' ? ['娱乐', 'text-rose-500', `-${fmtCur(l.amountMoney)}`]
+          : l.type === 'study_earn' ? ['学习', 'accent-text-adaptive', `+${fmtNum(l.amountFilm)} ${cfg.tokenName}`]
+          : l.type === 'study_spend' ? ['兑换', 'text-purple-400', `-${fmtNum(l.amountFilm)} ${cfg.tokenName}`]
+          : ['目标变更', 'text-amber-400', '档案切换'];
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 text-xs">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800">${badge[0]}</span>
+                <span class="text-[10px] text-zinc-400 tabular-nums">${l.date}</span>
+                <span class="font-bold truncate">${esc(l.title)}</span>
+              </div>
+              ${l.note ? `<div class="text-[11px] text-zinc-400 truncate mt-0.5">${esc(l.note)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-black tabular-nums ${badge[1]}">${badge[2]}</span>
+              <button data-del-log="${l.id}" class="text-zinc-400 hover:text-rose-500 font-black px-1">×</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.querySelectorAll('[data-del-log]').forEach(b => b.addEventListener('click', () => {
+        state.logs = state.logs.filter(x => x.id !== b.dataset.delLog);
+        saveState(); toast('已撤销并回滚余额'); renderAll();
+      }));
+
+      // 动态 Keep 同步文本
+      const recent = state.logs.slice(0, 8).map(l => {
+        if (l.type.startsWith('money_')) return `${l.date} | ${l.type === 'money_income' ? '+' : '-'}${fmtCur(l.amountMoney)} | [${l.category}] ${l.note || ''}`;
+        if (l.type === 'study_earn') return `${l.date} | +${l.amountFilm} ${cfg.tokenName} | [学习] ${l.title}`;
+        if (l.type === 'study_spend') return `${l.date} | -${l.amountFilm} ${cfg.tokenName} | [兑换] ${l.title}`;
+        return `${l.date} | [目标变更] ${l.title}`;
+      }).join('\n');
+      document.getElementById('keep-sync-textarea').value =
+`=== ${cfg.appTitle} ===
+当前终极 UP 目标：${cfg.goalTitle}
+标语：${cfg.goalSlogan}
+赛季：${cfg.seasonName}（${cfg.seasonStart} 至 ${cfg.seasonEnd}）
+汇率：${cfg.currencySymbol}1 = ${cfg.moneyRate} 真钱${cfg.tokenName} ｜ ${cfg.perPull} 学习${cfg.tokenName} = 1 抽
+
+【实时面板】
+真钱余额：${fmtCur(t.moneyBal)}（${t.moneyPulls.toFixed(1)} 抽）
+累计新收入：${fmtCur(t.totalIn)}
+学习${cfg.tokenName}：${fmtNum(t.studyBal)}（累计总产 ${fmtNum(t.studyEarned)}）
+连签天数：${t.streak} 天
+
+【最近流水】
+${recent || '（暂无流水）'}`;
+    }
+
+    function renderCustom() {
+      const cfg = state.config;
+      document.querySelectorAll('.csec-btn').forEach(b => {
+        b.className = `csec-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 ${b.dataset.csec === activeCSec ? 'accent-bg' : 'bg-white dark:bg-[#1C1E24] border border-zinc-200 dark:border-zinc-800 text-zinc-500'}`;
+      });
+      document.querySelectorAll('.csec-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`csec-${activeCSec}`).classList.remove('hidden');
+
+      // (A) 目标表单与档案
+      document.getElementById('cfg-app-title').value = cfg.appTitle;
+      document.getElementById('cfg-goal-title').value = cfg.goalTitle;
+      document.getElementById('cfg-goal-slogan').value = cfg.goalSlogan;
+      document.getElementById('cfg-season-name').value = cfg.seasonName;
+      document.getElementById('cfg-season-start').value = cfg.seasonStart;
+      document.getElementById('cfg-season-end').value = cfg.seasonEnd;
+      document.getElementById('cfg-season-study-goal').value = cfg.seasonStudyGoal;
+      document.getElementById('cfg-season-money-goal').value = cfg.seasonMoneyGoal;
+
+      const gpList = document.getElementById('goal-profiles-list');
+      gpList.innerHTML = state.goalProfiles.map(gp => `
+        <div class="p-3 rounded-xl border ${gp.id === cfg.activeGoalId ? 'accent-soft accent-border' : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'} flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-xs font-black">${esc(gp.title)}</div>
+            <div class="text-[10px] text-zinc-500 mt-0.5">${esc(gp.seasonName)} · ${gp.start}~${gp.end}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button data-switch-gp="${gp.id}" class="flex-1 py-1 rounded-lg text-[11px] font-black ${gp.id === cfg.activeGoalId ? 'bg-zinc-800 text-zinc-400' : 'accent-bg'}">${gp.id === cfg.activeGoalId ? '当前主线' : '切换为主线'}</button>
+            <button data-del-gp="${gp.id}" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-500 text-[11px] font-bold">删</button>
+          </div>
+        </div>
+      `).join('');
+      gpList.querySelectorAll('[data-switch-gp]').forEach(b => b.addEventListener('click', () => {
+        const gp = state.goalProfiles.find(x => x.id === b.dataset.switchGp);
+        if (!gp || gp.id === cfg.activeGoalId) return;
+        const oldTitle = cfg.goalTitle;
+        cfg.activeGoalId = gp.id;
+        cfg.goalTitle = gp.title;
+        cfg.goalSlogan = gp.slogan;
+        cfg.seasonName = gp.seasonName;
+        cfg.seasonStart = gp.start;
+        cfg.seasonEnd = gp.end;
+        cfg.seasonStudyGoal = gp.studyGoal;
+        cfg.seasonMoneyGoal = gp.moneyGoal;
+        state.logs.unshift({ id: 'g_' + Date.now(), date: state.selectedDate, type: 'goal_change', amountMoney: 0, amountFilm: 0, category: '目标', title: `${oldTitle} → ${gp.title}`, note: '一键切换长期目标（保留余额与流水）' });
+        saveState();
+        toast(`已切换 UP 目标：${gp.title}`);
+        renderAll();
+      }));
+      gpList.querySelectorAll('[data-del-gp]').forEach(b => b.addEventListener('click', () => {
+        if (state.goalProfiles.length <= 1) { toast('至少保留 1 个目标档案', 'warn'); return; }
+        state.goalProfiles = state.goalProfiles.filter(x => x.id !== b.dataset.delGp);
+        saveState(); renderCustom();
+      }));
+
+      // (B) 汇率表单
+      document.getElementById('cfg-tok-name').value = cfg.tokenName;
+      document.getElementById('cfg-cur-sym').value = cfg.currencySymbol;
+      document.getElementById('cfg-per-pull').value = cfg.perPull;
+      document.getElementById('cfg-money-rate').value = cfg.moneyRate;
+      document.getElementById('cfg-pity1-name').value = cfg.pity1Name;
+      document.getElementById('cfg-pity1-pulls').value = cfg.pity1Pulls;
+      document.getElementById('cfg-pity2-name').value = cfg.pity2Name;
+      document.getElementById('cfg-pity2-pulls').value = cfg.pity2Pulls;
+      document.getElementById('cfg-fun-cap').value = cfg.funCapPct;
+      document.getElementById('cfg-save-warn').value = cfg.saveWarnPct;
+      document.getElementById('cfg-max-debt').value = String(cfg.maxDebtCount);
+
+      // (C) 任务管理
+      document.getElementById('mgr-daily-list').innerHTML = state.dailyTasks.map(t => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 text-xs">
+          <span class="truncate font-bold">[${esc(t.tag)}] ${esc(t.title)} <span class="accent-text-adaptive">+${t.reward}</span></span>
+          <button data-del-dt="${t.id}" class="text-rose-500 font-bold shrink-0 px-1.5">删</button>
+        </div>
+      `).join('');
+      document.querySelectorAll('[data-del-dt]').forEach(b => b.addEventListener('click', () => {
+        state.dailyTasks = state.dailyTasks.filter(x => x.id !== b.dataset.delDt); saveState(); renderAll();
+      }));
+
+      document.getElementById('mgr-hard-list').innerHTML = state.hardQuests.map(q => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 text-xs">
+          <span class="truncate font-bold">[${esc(q.subject)}] ${esc(q.title)} <span class="text-orange-500">+${q.reward}</span></span>
+          <button data-del-hq="${q.id}" class="text-rose-500 font-bold shrink-0 px-1.5">删</button>
+        </div>
+      `).join('');
+      document.querySelectorAll('[data-del-hq]').forEach(b => b.addEventListener('click', () => {
+        state.hardQuests = state.hardQuests.filter(x => x.id !== b.dataset.delHq); saveState(); renderAll();
+      }));
+
+      // (D) 奖励管理
+      document.getElementById('mgr-rewards-list').innerHTML = state.rewards.map(r => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 text-xs">
+          <span class="truncate font-bold">${esc(r.emoji)} ${esc(r.name)} <span class="accent-text-adaptive">-${r.cost}</span></span>
+          <div class="flex gap-1.5 shrink-0">
+            <button data-medit-rw="${r.id}" class="text-zinc-400 hover:text-yellow-400">改</button>
+            <button data-mdel-rw="${r.id}" class="text-rose-500 font-bold">删</button>
+          </div>
+        </div>
+      `).join('');
+      document.querySelectorAll('[data-medit-rw]').forEach(b => b.addEventListener('click', () => openRewardEditor(b.dataset.meditRw)));
+      document.querySelectorAll('[data-mdel-rw]').forEach(b => b.addEventListener('click', () => {
+        state.rewards = state.rewards.filter(x => x.id !== b.dataset.mdelRw); saveState(); renderAll();
+      }));
+
+      // (E) 分类管理
+      const renderCatCol = (key, label) => `
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 space-y-1.5">
+          <div class="font-black">${label}</div>
+          ${state.categories[key].map((c, idx) => `<div class="flex justify-between"><span>${esc(c)}</span><button data-dcat="${key}:${idx}" class="text-rose-500 font-bold">×</button></div>`).join('')}
+        </div>`;
+      document.getElementById('mgr-cats-list').innerHTML = renderCatCol('income', '收入') + renderCatCol('need', '支出 [刚需]') + renderCatCol('fun', '支出 [娱乐]');
+      document.querySelectorAll('[data-dcat]').forEach(b => b.addEventListener('click', () => {
+        const [k, i] = b.dataset.dcat.split(':');
+        if (state.categories[k].length <= 1) { toast('每类至少保留 1 项', 'warn'); return; }
+        state.categories[k].splice(Number(i), 1); saveState(); renderCustom();
+      }));
+    }
+
+    function openRewardEditor(id = null) {
+      const r = id ? state.rewards.find(x => x.id === id) : { pool: 'limited', emoji: '🎁', name: '', cost: 1600, moneyRef: 0, allowDebt: false };
+      openModal({
+        title: id ? '编辑奖励' : '新增奖励',
+        bodyHTML: `
+          <div class="space-y-2">
+            <div class="grid grid-cols-4 gap-2">
+              <input id="rw-emoji" value="${esc(r.emoji)}" class="px-2 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-center" placeholder="Emoji" />
+              <input id="rw-name" value="${esc(r.name)}" class="col-span-3 px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900" placeholder="奖励名称" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="rw-pool" class="px-2 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900">
+                <option value="permanent" ${r.pool === 'permanent' ? 'selected' : ''}>常驻池</option>
+                <option value="limited" ${r.pool === 'limited' ? 'selected' : ''}>短期限定池</option>
+                <option value="season" ${r.pool === 'season' ? 'selected' : ''}>赛季节点池</option>
+              </select>
+              <input id="rw-cost" type="number" min="1" value="${r.cost}" class="px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900" placeholder="学习代币消耗" />
+            </div>
+            <input id="rw-money" type="number" min="0" value="${r.moneyRef || 0}" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900" placeholder="可选：参考真钱预算（>0 触发双钥匙）" />
+            <label class="flex items-center gap-2"><input id="rw-debt" type="checkbox" ${r.allowDebt ? 'checked' : ''} /> 允许先欠账 1 次</label>
+          </div>
+        `,
+        onConfirm: () => {
+          const obj = {
+            id: id || 'r_' + Date.now(),
+            emoji: document.getElementById('rw-emoji').value.trim() || '🎁',
+            name: document.getElementById('rw-name').value.trim() || '自定义奖励',
+            pool: document.getElementById('rw-pool').value,
+            cost: Math.max(1, parseInt(document.getElementById('rw-cost').value) || 160),
+            moneyRef: Math.max(0, parseFloat(document.getElementById('rw-money').value) || 0),
+            allowDebt: document.getElementById('rw-debt').checked
+          };
+          if (id) state.rewards = state.rewards.map(x => x.id === id ? obj : x);
+          else state.rewards.push(obj);
+          saveState(); toast('奖励已保存'); renderAll();
+        }
+      });
+    }
+
+    function openAddTaskModal(kind) {
+      openModal({
+        title: kind === 'daily' ? '新增每日委托' : '新增高难委托',
+        bodyHTML: `
+          <div class="space-y-2">
+            <input id="nt-tag" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900" placeholder="${kind === 'daily' ? '标签（如：英文主线）' : '科目（如：物理）'}" />
+            <input id="nt-title" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900" placeholder="任务名称" />
+            <input id="nt-reward" type="number" min="1" value="${kind === 'daily' ? 40 : 160}" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900" placeholder="奖励数值" />
+            ${kind === 'daily' ? '<label class="flex items-center gap-2"><input id="nt-cnt" type="checkbox" /> 次数型任务（如番茄钟可多次 +1）</label>' : ''}
+          </div>
+        `,
+        onConfirm: () => {
+          const title = document.getElementById('nt-title').value.trim();
+          if (!title) return;
+          const reward = Math.max(1, parseInt(document.getElementById('nt-reward').value) || 40);
+          if (kind === 'daily') {
+            state.dailyTasks.push({ id: 'd_' + Date.now(), tag: document.getElementById('nt-tag').value.trim() || '自定义', title, reward, isCounter: document.getElementById('nt-cnt').checked, enabled: true });
+          } else {
+            state.hardQuests.push({ id: 'h_' + Date.now(), subject: document.getElementById('nt-tag').value.trim() || '自定义', title, reward, enabled: true });
+          }
+          saveState(); toast('任务已添加'); renderAll();
+        }
+      });
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-tab-btn').forEach(b => {
+        b.className = `nav-tab-btn flex-1 py-2 rounded-xl text-xs font-black transition ${b.dataset.tab === tab ? 'accent-bg shadow' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+      });
+      document.querySelectorAll('.mobile-nav-btn').forEach(b => {
+        b.className = `mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-bold ${b.dataset.tab === tab ? 'accent-text' : 'text-zinc-400'}`;
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      applyTheme();
+      renderHeader();
+      if (activeTab === 'today') renderToday();
+      if (activeTab === 'cash') renderCash();
+      if (activeTab === 'shop') renderShop();
+      if (activeTab === 'logs') renderLogs();
+      if (activeTab === 'custom') renderCustom();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.nav-tab-btn, .mobile-nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.querySelectorAll('[data-jump-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.jumpTab)));
+      document.querySelectorAll('.csec-btn').forEach(b => b.addEventListener('click', () => { activeCSec = b.dataset.csec; renderCustom(); }));
+
+      document.getElementById('theme-mode-btn').addEventListener('click', () => {
+        state.config.darkMode = !state.config.darkMode; saveState(); renderAll();
+      });
+      document.getElementById('open-custom-btn').addEventListener('click', () => { activeCSec = 'goal'; switchTab('custom'); });
+      const jumpGoal = () => { activeCSec = 'goal'; switchTab('custom'); };
+      document.getElementById('quick-goal-btn').addEventListener('click', jumpGoal);
+      document.getElementById('banner-edit-goal-btn').addEventListener('click', jumpGoal);
+
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-cancel').addEventListener('click', closeModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => { const cb = modalConfirmCb; closeModal(); if (cb) cb(); });
+
+      // 日期
+      document.getElementById('prev-day-btn').addEventListener('click', () => { state.selectedDate = addDays(state.selectedDate, -1); saveState(); renderAll(); });
+      document.getElementById('next-day-btn').addEventListener('click', () => { state.selectedDate = addDays(state.selectedDate, 1); saveState(); renderAll(); });
+      document.getElementById('today-btn').addEventListener('click', () => { state.selectedDate = state.config.seasonStart; saveState(); renderAll(); });
+      document.getElementById('date-picker').addEventListener('change', e => { if (e.target.value) { state.selectedDate = e.target.value; saveState(); renderAll(); } });
+
+      // 复盘
+      ['review-1', 'review-2', 'review-3'].forEach((id, i) => document.getElementById(id).addEventListener('input', e => {
+        const d = ensureDay(state.selectedDate); d.review[i] = e.target.value; saveState();
+      }));
+
+      // 新增任务/奖励按钮
+      document.getElementById('open-add-daily-btn').addEventListener('click', () => openAddTaskModal('daily'));
+      document.getElementById('open-add-hard-btn').addEventListener('click', () => openAddTaskModal('hard'));
+      document.getElementById('mgr-add-daily').addEventListener('click', () => openAddTaskModal('daily'));
+      document.getElementById('mgr-add-hard').addEventListener('click', () => openAddTaskModal('hard'));
+      document.getElementById('shop-add-reward-btn').addEventListener('click', () => openRewardEditor(null));
+      document.getElementById('mgr-add-reward').addEventListener('click', () => openRewardEditor(null));
+
+      // 真钱收支表单
+      document.querySelectorAll('.cash-mode-btn').forEach(b => b.addEventListener('click', () => {
+        cashMode = b.dataset.cashMode;
+        document.querySelectorAll('.cash-mode-btn').forEach(x => {
+          x.className = `cash-mode-btn py-2 rounded-lg text-xs font-black ${x.dataset.cashMode === cashMode ? (cashMode === 'income' ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white') : 'text-zinc-500'}`;
+        });
+        renderCash();
+      }));
+      document.getElementById('cash-amount').addEventListener('input', updateCashPreview);
+      document.getElementById('edit-opening-btn').addEventListener('click', () => openModal({
+        title: '编辑期初本金',
+        bodyHTML: `<input id="op-val" type="number" step="0.01" value="${state.config.openingBalance}" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 font-bold tabular-nums" />`,
+        onConfirm: () => { state.config.openingBalance = r2(parseFloat(document.getElementById('op-val').value) || 0); saveState(); toast('期初本金已更新', 'money'); renderAll(); }
+      }));
+      document.getElementById('cash-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const amt = r2(parseFloat(document.getElementById('cash-amount').value));
+        if (!amt || amt <= 0) return;
+        const [kind, cat] = document.getElementById('cash-category').value.split(':');
+        const date = document.getElementById('cash-date').value || state.selectedDate;
+        const note = document.getElementById('cash-note').value.trim();
+        state.logs.unshift({
+          id: 'lm_' + Date.now(), date, type: kind === 'income' ? 'money_income' : (kind === 'fun' ? 'money_fun' : 'money_need'),
+          amountMoney: amt, amountFilm: Math.round(amt * state.config.moneyRate), category: cat, title: cat, note
+        });
+        document.getElementById('cash-amount').value = '';
+        document.getElementById('cash-note').value = '';
+        saveState();
+        toast(`${kind === 'income' ? '+' : '-'}${fmtCur(amt)} 已记账`, kind === 'income' ? 'money' : 'accent');
+        renderAll();
+      });
+
+      // 流水筛选与复制 Keep 文本
+      document.querySelectorAll('.log-filter-btn').forEach(b => b.addEventListener('click', () => { logFilter = b.dataset.lfilter; renderLogs(); }));
+      document.getElementById('log-search-input').addEventListener('input', renderLogs);
+      document.getElementById('copy-keep-btn').addEventListener('click', () => {
+        const ta = document.getElementById('keep-sync-textarea');
+        ta.select(); ta.setSelectionRange(0, 99999);
+        try { document.execCommand('copy'); toast('✓ 已复制 Keep 同步文本'); } catch (e) { toast('请手动全选复制', 'warn'); }
+      });
+
+      // 个人化：保存目标与另存为档案
+      document.getElementById('save-goal-btn').addEventListener('click', () => {
+        const cfg = state.config;
+        const oldGoal = cfg.goalTitle;
+        cfg.appTitle = document.getElementById('cfg-app-title').value.trim() || 'DSE & 收支「菲林」双币账本';
+        cfg.goalTitle = document.getElementById('cfg-goal-title').value.trim() || '新长期目标';
+        cfg.goalSlogan = document.getElementById('cfg-goal-slogan').value.trim();
+        cfg.seasonName = document.getElementById('cfg-season-name').value.trim() || '新赛季';
+        cfg.seasonStart = document.getElementById('cfg-season-start').value || cfg.seasonStart;
+        cfg.seasonEnd = document.getElementById('cfg-season-end').value || cfg.seasonEnd;
+        cfg.seasonStudyGoal = parseInt(document.getElementById('cfg-season-study-goal').value) || 9600;
+        cfg.seasonMoneyGoal = parseFloat(document.getElementById('cfg-season-money-goal').value) || 1800;
+        if (oldGoal !== cfg.goalTitle) {
+          state.logs.unshift({ id: 'g_' + Date.now(), date: state.selectedDate, type: 'goal_change', amountMoney: 0, amountFilm: 0, category: '目标', title: `${oldGoal} → ${cfg.goalTitle}`, note: '手动编辑长期目标' });
+        }
+        saveState(); toast('目标与赛季已生效！'); renderAll();
+      });
+
+      document.getElementById('save-as-profile-btn').addEventListener('click', () => {
+        const title = document.getElementById('cfg-goal-title').value.trim() || '自定义目标';
+        state.goalProfiles.push({
+          id: 'gp_' + Date.now(), title,
+          slogan: document.getElementById('cfg-goal-slogan').value.trim(),
+          seasonName: document.getElementById('cfg-season-name').value.trim() || '新赛季',
+          start: document.getElementById('cfg-season-start').value,
+          end: document.getElementById('cfg-season-end').value,
+          studyGoal: parseInt(document.getElementById('cfg-season-study-goal').value) || 9600,
+          moneyGoal: parseFloat(document.getElementById('cfg-season-money-goal').value) || 1800
+        });
+        saveState(); toast('已另存为新目标档案'); renderCustom();
+      });
+
+      document.querySelectorAll('[data-swatch]').forEach(b => b.addEventListener('click', () => {
+        state.config.themeColor = b.dataset.swatch; saveState(); toast('已切换 UP 主题色'); renderAll();
+      }));
+
+      // 汇率保存
+      document.getElementById('save-currency-btn').addEventListener('click', () => {
+        const c = state.config;
+        c.tokenName = document.getElementById('cfg-tok-name').value.trim() || '菲林';
+        c.currencySymbol = document.getElementById('cfg-cur-sym').value.trim() || 'HK$';
+        c.perPull = Math.max(1, parseInt(document.getElementById('cfg-per-pull').value) || 160);
+        c.moneyRate = Math.max(1, parseFloat(document.getElementById('cfg-money-rate').value) || 16);
+        c.pity1Name = document.getElementById('cfg-pity1-name').value.trim() || '小保底';
+        c.pity1Pulls = Math.max(1, parseInt(document.getElementById('cfg-pity1-pulls').value) || 90);
+        c.pity2Name = document.getElementById('cfg-pity2-name').value.trim() || '大保底';
+        c.pity2Pulls = Math.max(1, parseInt(document.getElementById('cfg-pity2-pulls').value) || 180);
+        c.funCapPct = Math.max(1, Math.min(100, parseFloat(document.getElementById('cfg-fun-cap').value) || 10));
+        c.saveWarnPct = Math.max(0, Math.min(100, parseFloat(document.getElementById('cfg-save-warn').value) || 20));
+        c.maxDebtCount = parseInt(document.getElementById('cfg-max-debt').value) || 0;
+        saveState(); toast('汇率与风控规则已全站生效！'); renderAll();
+      });
+
+      // 添加收支分类
+      document.getElementById('add-cat-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const type = document.getElementById('new-cat-type').value;
+        const name = document.getElementById('new-cat-name').value.trim();
+        if (!name) return;
+        state.categories[type].push(name);
+        document.getElementById('new-cat-name').value = '';
+        saveState(); toast('分类已添加'); renderCustom();
+      });
+
+      // 备份、导入、示例数据、重置
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `dse_film_custom_${state.selectedDate}.json`; a.click();
+        toast('已导出完整 JSON 备份');
+      });
+      document.getElementById('import-json-input').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+          try { state = { ...createEmptyState(), ...JSON.parse(rd.result) }; saveState(); renderAll(); toast('导入恢复成功', 'money'); }
+          catch (err) { toast('JSON 格式无效', 'warn'); }
+        };
+        rd.readAsText(f); e.target.value = '';
+      });
+      document.getElementById('load-demo-btn').addEventListener('click', () => openModal({
+        title: '载入示例数据试玩？',
+        bodyHTML: '将写入示例打卡与收支，方便体验图表、双钥匙与目标切换。',
+        onConfirm: () => {
+          state.config.openingBalance = 500;
+          state.days['2026-12-22'] = { tasks: { d_anki: true, d_eng_read: true, d_run: true }, counters: { d_pomo: 2 }, review: ['完成跑步', '数学顺畅', '继续加油'] };
+          state.days['2026-12-23'] = { tasks: { d_anki: true, d_chi_5q: true }, counters: { d_pomo: 3 }, review: ['开启可定制版', '', ''] };
+          state.logs = [
+            { id: 'dm1', date: '2026-12-22', type: 'money_income', amountMoney: 600, amountFilm: 9600, category: '固定零用钱', title: '固定零用钱', note: '示例收入' },
+            { id: 'dm2', date: '2026-12-23', type: 'money_need', amountMoney: 35, amountFilm: 560, category: '餐饮三餐', title: '餐饮三餐', note: '午饭' },
+            { id: 'dm3', date: '2026-12-23', type: 'money_fun', amountMoney: 38, amountFilm: 608, category: '游戏月卡/氪金', title: '游戏月卡/氪金', note: '小月卡' },
+            { id: 'dm4', date: '2026-12-23', type: 'study_earn', amountMoney: 0, amountFilm: 240, category: '英文 (1.5x)', title: '完成 Writing 并订正', note: '' },
+          ];
+          saveState(); toast('示例数据已载入', 'money'); switchTab('today');
+        }
+      }));
+      document.getElementById('reset-config-only-btn').addEventListener('click', () => openModal({
+        title: '仅恢复默认目标与规则？',
+        bodyHTML: '将恢复默认长期目标、主题色、汇率与任务库，<strong>保留你的全部流水与打卡记录</strong>。',
+        onConfirm: () => {
+          const keepOpening = state.config.openingBalance;
+          state.config = createDefaultConfig();
+          state.config.openingBalance = keepOpening;
+          state.dailyTasks = JSON.parse(JSON.stringify(DEFAULT_DAILY_TASKS));
+          state.hardQuests = JSON.parse(JSON.stringify(DEFAULT_HARD_QUESTS));
+          state.rewards = JSON.parse(JSON.stringify(DEFAULT_REWARDS));
+          saveState(); toast('已恢复默认规则（流水已保留）'); renderAll();
+        }
+      }));
+      document.getElementById('reset-all-btn').addEventListener('click', () => openModal({
+        title: '确认完全清空重置？',
+        bodyHTML: '此操作将清空全部流水、打卡历史与自定义配置，恢复为 <strong>HK$0 / 0</strong> 干净开账态。',
+        onConfirm: () => { state = createEmptyState(); saveState(); toast('已完全重置'); switchTab('today'); }
+      }));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      switchTab('today');
+    });
+  </script>
+</body>
+</html>

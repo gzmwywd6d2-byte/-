@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LexiFilm · 英语文章生成 &amp; Anki 记忆工坊</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
+            serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #F5D800;
+      --accent-dark: #D9BF00;
+      --accent-rgb: 245, 216, 0;
+      --accent-ink: #111216;
+    }
+    body[data-accent="yellow"] { --accent: #F5D800; --accent-dark: #CA8A04; --accent-rgb: 245, 216, 0; --accent-ink: #111216; }
+    body[data-accent="orange"] { --accent: #FF6B2B; --accent-dark: #EA580C; --accent-rgb: 255, 107, 43; --accent-ink: #FFFFFF; }
+    body[data-accent="cyan"]   { --accent: #00D4C8; --accent-dark: #0D9488; --accent-rgb: 0, 212, 200; --accent-ink: #081515; }
+    body[data-accent="purple"] { --accent: #A855F7; --accent-dark: #7E22CE; --accent-rgb: 168, 85, 247; --accent-ink: #FFFFFF; }
+    body[data-accent="blue"]   { --accent: #3B82F6; --accent-dark: #1D4ED8; --accent-rgb: 59, 130, 246; --accent-ink: #FFFFFF; }
+
+    .accent-bg { background-color: var(--accent); color: var(--accent-ink); }
+    .accent-text { color: var(--accent); }
+    .accent-border { border-color: var(--accent); }
+    .accent-soft { background-color: rgba(var(--accent-rgb), 0.14); }
+    html:not(.dark) .accent-text-adaptive { color: var(--accent-dark); }
+    html.dark .accent-text-adaptive { color: var(--accent); }
+    .accent-ring:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Industrial ZZZ subtle stripe */
+    .zzz-stripe {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(var(--accent-rgb), 0.12),
+        rgba(var(--accent-rgb), 0.12) 8px,
+        transparent 8px,
+        transparent 16px
+      );
+    }
+
+    /* Interactive word spans inside reader */
+    .w-tok {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0 1px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .w-tok:hover {
+      background-color: rgba(var(--accent-rgb), 0.25);
+    }
+    .w-tok.w-new { border-bottom: 2px solid #3B82F6; }
+    .w-tok.w-learning { border-bottom: 2px solid #F97316; }
+    .w-tok.w-mastered { border-bottom: 2px solid #10B981; }
+    .w-tok.w-woven {
+      background-color: rgba(var(--accent-rgb), 0.22);
+      font-weight: 700;
+      border-bottom: 2px solid var(--accent);
+    }
+    .w-tok.w-active {
+      background-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .reading-para-active {
+      background-color: rgba(var(--accent-rgb), 0.08);
+      border-left: 3px solid var(--accent);
+      padding-left: 10px;
+    }
+
+    /* Flashcard flip animation */
+    .card-enter {
+      animation: fadeSlide 0.22s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body data-accent="yellow" class="bg-[#F3F4F6] text-zinc-900 dark:bg-[#111216] dark:text-zinc-100 min-h-screen pb-24 sm:pb-10 transition-colors duration-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col items-center gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- Compact Sticky Header -->
+  <header class="sticky top-0 z-40 bg-[#1B1E24] text-white border-b border-[#2D313A] shadow-md">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shrink-0 font-black shadow">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2 12h20"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-black tracking-tight truncate">LexiFilm · 英语文章 &amp; Anki 工坊</h1>
+            <span id="cloud-badge" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-emerald-400 border border-[#2D313A]">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>离线已同步
+            </span>
+          </div>
+          <button id="header-goal-chip" class="text-[11px] text-zinc-400 hover:text-white truncate max-w-[220px] sm:max-w-md text-left block transition">
+            🎯 HKDSE English Lv.2 → Lv.4 · 每日阅读 + Anki 不断签
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="header-streak" class="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-[#2D313A] text-xs font-extrabold text-amber-400 tabular-nums" title="连续打卡天数">
+          🔥 <span>0</span>天
+        </div>
+        <button id="header-film-pill" class="flex items-center gap-1 px-2.5 py-1 rounded-lg accent-bg text-xs font-black tabular-nums shadow active:scale-95 transition" title="查看学习菲林">
+          🎞️ <span id="header-film-count">0</span>
+        </button>
+        <button id="theme-toggle-btn" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-[#2D313A] text-zinc-200 transition active:scale-95" title="切换深色/浅色">
+          <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="zzz-stripe h-1 w-full border-t border-[#2D313A]"></div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-4 pt-3 space-y-3">
+
+    <!-- Desktop Tab Bar -->
+    <nav class="hidden sm:flex items-center gap-1.5 bg-white dark:bg-[#1B1E24] p-1.5 rounded-2xl border border-zinc-200 dark:border-[#2D313A] shadow-sm">
+      <button data-tab="reader" class="nav-btn flex-1 py-2 px-3 rounded-xl text-xs font-black transition">📖 阅读工坊</button>
+      <button data-tab="anki" class="nav-btn flex-1 py-2 px-3 rounded-xl text-xs font-black transition">🧠 Anki 温习</button>
+      <button data-tab="deck" class="nav-btn flex-1 py-2 px-3 rounded-xl text-xs font-black transition">🗂 词库管理</button>
+      <button data-tab="stats" class="nav-btn flex-1 py-2 px-3 rounded-xl text-xs font-black transition">📊 统计与定制</button>
+    </nav>
+
+    <!-- ================= TAB 1: 阅读工坊 ================= -->
+    <section id="tab-reader" class="tab-panel space-y-3 card-enter">
+
+      <!-- Mode Switcher & Saved Shelf Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex p-1 rounded-xl bg-white dark:bg-[#1B1E24] border border-zinc-200 dark:border-[#2D313A]">
+          <button data-rmode="ai" class="rmode-btn px-3 py-1.5 rounded-lg text-xs font-black transition">✨ AI 生成文章</button>
+          <button data-rmode="paste" class="rmode-btn px-3 py-1.5 rounded-lg text-xs font-black transition">📋 粘贴自有文本</button>
+        </div>
+        <button id="toggle-shelf-btn" class="px-3 py-2 rounded-xl bg-white dark:bg-[#1B1E24] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold hover:border-yellow-400 transition">
+          📚 已存文章书架 (<span id="shelf-count">3</span>)
+        </button>
+      </div>
+
+      <!-- Collapsible Saved Articles Shelf -->
+      <div id="article-shelf" class="hidden bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-black">已存文章书架</h3>
+          <input id="shelf-search" type="text" placeholder="搜索标题或主题..." class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs accent-ring w-full sm:w-48" />
+        </div>
+        <div id="shelf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- AI Generator Form -->
+      <div id="rmode-ai" class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black">生成专属 HKDSE 精读文章</h2>
+          <span class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">支持点击任意单词查词</span>
+        </div>
+
+        <!-- Topic Preset Chips -->
+        <div>
+          <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">选择主题或自定义</label>
+          <div class="flex flex-wrap gap-1.5 mb-2" id="topic-chips">
+            <button type="button" data-topic="消防与救援 (Firefighting & Rescue)" class="topic-chip px-2.5 py-1.5 rounded-lg text-xs font-bold border border-zinc-200 dark:border-[#2D313A] bg-zinc-50 dark:bg-[#111216] transition">🚒 消防与救援</button>
+            <button type="button" data-topic="跑步与 5km 备赛 (Running & 5km Training)" class="topic-chip px-2.5 py-1.5 rounded-lg text-xs font-bold border border-zinc-200 dark:border-[#2D313A] bg-zinc-50 dark:bg-[#111216] transition">🏃 跑步与 5km 备赛</button>
+            <button type="button" data-topic="游戏与科技 (Gaming & Tech)" class="topic-chip px-2.5 py-1.5 rounded-lg text-xs font-bold border border-zinc-200 dark:border-[#2D313A] bg-zinc-50 dark:bg-[#111216] transition">🎮 游戏与科技</button>
+            <button type="button" data-topic="音乐与习惯养成 (Music & Micro-habits)" class="topic-chip px-2.5 py-1.5 rounded-lg text-xs font-bold border border-zinc-200 dark:border-[#2D313A] bg-zinc-50 dark:bg-[#111216] transition">🎸 音乐与习惯养成</button>
+            <button type="button" data-topic="DSE 社会议题 (HKDSE Social & Environment)" class="topic-chip px-2.5 py-1.5 rounded-lg text-xs font-bold border border-zinc-200 dark:border-[#2D313A] bg-zinc-50 dark:bg-[#111216] transition">🌏 DSE 社会议题</button>
+          </div>
+          <input id="gen-topic" type="text" value="消防与救援 (Firefighting & Rescue)" placeholder="输入任意你想读的主题，例如：香港街头美食与环保..." class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring" />
+        </div>
+
+        <!-- Difficulty / Length / Format -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">难度等级</label>
+            <select id="gen-level" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring">
+              <option value="DSE Lv.1–2 基础巩固">DSE Lv.1–2 基础巩固</option>
+              <option value="DSE Lv.2→3 进阶" selected>DSE Lv.2→3 进阶</option>
+              <option value="DSE Lv.3–4 稳健提升">DSE Lv.3–4 稳健提升</option>
+              <option value="DSE Lv.4–5 冲刺高分">DSE Lv.4–5 冲刺高分</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">篇幅长度</label>
+            <select id="gen-length" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring">
+              <option value="150" selected>短篇精读 (~150 词)</option>
+              <option value="250">标准篇 (~250 词)</option>
+              <option value="400">DSE 阅读长篇 (~400 词)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">文章体裁</label>
+            <select id="gen-format" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring">
+              <option value="故事叙事 (Narrative)">故事叙事 (Narrative)</option>
+              <option value="科普报道 (Feature)">科普报道 (Feature)</option>
+              <option value="正反议论文 (Argumentative)">正反议论文 (Argumentative)</option>
+              <option value="实用指南 (Guide)">实用指南 (Guide)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Killer Synergy Toggle -->
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] flex flex-col gap-2">
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <div>
+              <div class="text-xs font-black">🔗 自动融入待温习/顽固 Anki 单词</div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">在文章中自然织入最多 6 个到期或易错词并高亮显示</div>
+            </div>
+            <input id="gen-weave-toggle" type="checkbox" checked class="w-5 h-5 accent-yellow-400 shrink-0" />
+          </label>
+          <div id="weave-preview-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <button id="gen-article-btn" class="w-full py-2.5 rounded-xl accent-bg font-black text-sm shadow active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <span>✨ 立即生成精读文章</span>
+        </button>
+      </div>
+
+      <!-- Paste-Your-Own-Text Analyzer -->
+      <div id="rmode-paste" class="hidden bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-3">
+        <h2 class="text-sm font-black">粘贴自有英文文本（课本/新闻/Past Paper）</h2>
+        <textarea id="paste-input" rows="5" placeholder="在此粘贴英文段落，AI 将自动分段翻译、提取 6–10 个高价值 DSE 词汇卡片并生成 2 道理解题..." class="w-full p-3 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs leading-relaxed accent-ring"></textarea>
+        <button id="analyze-paste-btn" class="w-full py-2.5 rounded-xl accent-bg font-black text-sm shadow active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <span>🔍 AI 智能拆解与提取生词</span>
+        </button>
+      </div>
+
+      <!-- Interactive Reader Surface -->
+      <article id="reader-container" class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 sm:p-6 border border-zinc-200 dark:border-[#2D313A] shadow-sm space-y-4">
+        <!-- Article Header -->
+        <div class="space-y-2 border-b border-zinc-200 dark:border-[#2D313A] pb-3">
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+            <span id="art-level-badge" class="px-2 py-0.5 rounded accent-bg">DSE Lv.2→3 进阶</span>
+            <span id="art-format-badge" class="px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">故事叙事</span>
+            <span id="art-wordcount-badge" class="px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 tabular-nums">~180 词</span>
+          </div>
+          <h2 id="art-title" class="text-xl sm:text-2xl font-black font-serif leading-snug">First Alarm: Teamwork Inside the Smoke</h2>
+          <div id="art-woven-banner" class="hidden text-[11px] font-bold flex flex-wrap items-center gap-1.5 pt-1"></div>
+        </div>
+
+        <!-- Reader Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-100 dark:border-[#2D313A]/70">
+          <div class="flex items-center gap-1.5">
+            <button id="font-dec-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-black">A-</button>
+            <button id="font-inc-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-black">A+</button>
+            <button id="bilingual-toggle-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-bold">双语对照</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="read-aloud-btn" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-85 text-xs font-black">🔊 整篇朗读</button>
+            <button id="batch-add-btn" class="px-3 py-1.5 rounded-lg accent-bg text-xs font-black">+ 收录本篇生词</button>
+          </div>
+        </div>
+
+        <!-- Highlight legend -->
+        <div class="flex flex-wrap items-center gap-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400">
+          <span>点击任意英文单词查词</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-blue-500 inline-block"></span>新词</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-orange-500 inline-block"></span>学习/顽固</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-emerald-500 inline-block"></span>已掌握</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-2 rounded-sm accent-soft border accent-border inline-block"></span>已融入复习词</span>
+        </div>
+
+        <!-- Paragraphs -->
+        <div id="art-paragraphs" class="space-y-4 font-serif leading-[1.8]" style="font-size: 17px;"></div>
+      </article>
+
+      <!-- Reading Comprehension Quiz -->
+      <section id="quiz-container" class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 sm:p-5 border border-zinc-200 dark:border-[#2D313A] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-black">📝 阅读理解小测（完成后领 +<span id="quiz-reward-num">30</span> 学习菲林）</h3>
+          <span id="quiz-done-badge" class="hidden text-[11px] font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-500">已领取</span>
+        </div>
+        <div id="quiz-questions" class="space-y-3"></div>
+        <button id="submit-quiz-btn" class="w-full py-2.5 rounded-xl accent-bg font-black text-sm shadow active:scale-[0.99] transition">提交答案并领取阅读菲林</button>
+      </section>
+    </section>
+
+    <!-- ================= TAB 2: Anki 温习 ================= -->
+    <section id="tab-anki" class="tab-panel hidden space-y-3 card-enter">
+      <!-- Filter & Queue Header -->
+      <div class="bg-white dark:bg-[#1B1E24] rounded-2xl p-3.5 border border-zinc-200 dark:border-[#2D313A] space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5" id="anki-queue-filters">
+            <button data-qfilter="due" class="qfilter-btn px-3 py-1 rounded-lg text-xs font-black">全部到期</button>
+            <button data-qfilter="new" class="qfilter-btn px-3 py-1 rounded-lg text-xs font-black">新卡片</button>
+            <button data-qfilter="leech" class="qfilter-btn px-3 py-1 rounded-lg text-xs font-black">顽固错词</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-bold tabular-nums">
+            <span class="text-blue-400">新 <span id="q-new-cnt">0</span></span>
+            <span class="text-orange-400">学 <span id="q-learn-cnt">0</span></span>
+            <span class="text-emerald-400">复 <span id="q-rev-cnt">0</span></span>
+          </div>
+        </div>
+        <div id="anki-tag-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Flashcard Stage -->
+      <div id="anki-stage" class="bg-white dark:bg-[#1B1E24] rounded-2xl p-5 sm:p-7 border border-zinc-200 dark:border-[#2D313A] shadow-sm min-h-[340px] flex flex-col justify-between">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Shortcuts & Undo Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 px-1">
+        <button id="anki-undo-btn" class="px-3 py-1.5 rounded-lg bg-white dark:bg-[#1B1E24] border border-zinc-200 dark:border-[#2D313A] font-bold text-zinc-700 dark:text-zinc-200 disabled:opacity-40" disabled>↩ 撤销上一张</button>
+        <div class="hidden sm:block">快捷键：<kbd class="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 font-bold">Space</kbd> 翻转 · <kbd class="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 font-bold">1–4</kbd> 评分 · <kbd class="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 font-bold">R</kbd> 朗读</div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: 词库管理 ================= -->
+    <section id="tab-deck" class="tab-panel hidden space-y-3 card-enter">
+      <div class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-black">词库管理 (<span id="deck-total-cnt">0</span> 词)</h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="deck-add-btn" class="px-3 py-1.5 rounded-lg accent-bg text-xs font-black">+ 新增卡片</button>
+            <button id="deck-export-tsv" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-[#2D313A] text-xs font-bold">↓ 导出 Anki TSV</button>
+            <button id="deck-import-tsv-btn" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-[#2D313A] text-xs font-bold">↑ 导入 TSV/CSV</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="deck-search" type="text" placeholder="搜索英文 / 中文 / 标签..." class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs accent-ring" />
+          <select id="deck-status-filter" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring">
+            <option value="all">全部状态</option>
+            <option value="new">新词</option>
+            <option value="learning">学习中</option>
+            <option value="mastered">已掌握</option>
+            <option value="leech">顽固词 (Leech)</option>
+          </select>
+          <select id="deck-sort" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring">
+            <option value="due">到期优先</option>
+            <option value="recent">最近添加</option>
+            <option value="alpha">字母顺序</option>
+            <option value="lapses">最易出错</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="deck-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- ================= TAB 4: 统计与定制 ================= -->
+    <section id="tab-stats" class="tab-panel hidden space-y-3 card-enter">
+      <!-- Metric Tiles -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A]"><div class="text-[10px] font-bold text-zinc-500">今日已复习</div><div id="st-today-rev" class="text-xl font-black tabular-nums mt-0.5">0</div></div>
+        <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A]"><div class="text-[10px] font-bold text-zinc-500">明日预计到期</div><div id="st-tmr-due" class="text-xl font-black tabular-nums mt-0.5">0</div></div>
+        <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A]"><div class="text-[10px] font-bold text-zinc-500">正确/留存率</div><div id="st-retention" class="text-xl font-black text-emerald-500 tabular-nums mt-0.5">--</div></div>
+        <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A]"><div class="text-[10px] font-bold text-zinc-500">连续不断签</div><div id="st-streak" class="text-xl font-black text-amber-400 tabular-nums mt-0.5">0天</div></div>
+        <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A]"><div class="text-[10px] font-bold text-zinc-500">已掌握词数</div><div id="st-mastered" class="text-xl font-black text-blue-400 tabular-nums mt-0.5">0</div></div>
+        <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A]"><div class="text-[10px] font-bold text-zinc-500">已阅读篇数</div><div id="st-articles" class="text-xl font-black accent-text-adaptive tabular-nums mt-0.5">0</div></div>
+      </div>
+
+      <!-- Inline SVG Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-2">
+          <h3 class="text-sm font-black">近 14 天学习活跃度（复习卡数 + 阅读篇数）</h3>
+          <div id="svg-activity-chart" class="w-full h-44"></div>
+        </div>
+        <div class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-2">
+          <h3 class="text-sm font-black">词库掌握度分布</h3>
+          <div id="svg-mastery-chart" class="flex flex-col sm:flex-row items-center gap-4"></div>
+        </div>
+      </div>
+
+      <!-- 「学习菲林」联动面板 -->
+      <div class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-black">🎞️ 「学习菲林」联动账本</h3>
+            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">160 菲林 = 1 抽 ｜ 1,600 菲林 = 十连</p>
+          </div>
+          <div class="flex items-center gap-3 tabular-nums">
+            <div class="text-right"><div class="text-[10px] text-zinc-500">当前余额</div><div id="film-cur-bal" class="text-xl font-black accent-text-adaptive">0</div></div>
+            <div class="text-right"><div class="text-[10px] text-zinc-500">累计总产</div><div id="film-total-bal" class="text-xl font-black text-orange-400">0</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] font-bold mb-1 tabular-nums"><span>十连进度</span><span id="film-ten-label">0 / 1,600</span></div>
+          <div class="h-2.5 rounded-full bg-zinc-200 dark:bg-[#111216] overflow-hidden"><div id="film-ten-bar" class="h-full accent-bg transition-all" style="width:0%"></div></div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="copy-film-keep-btn" class="px-3.5 py-2 rounded-xl accent-bg text-xs font-black active:scale-95 transition">📋 一键复制菲林账本同步文本</button>
+          <button id="reset-film-bal-btn" class="px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-[#2D313A] text-xs font-bold">同步后归零当前余额（保留总产）</button>
+        </div>
+      </div>
+
+      <!-- Personalization Center -->
+      <div class="bg-white dark:bg-[#1B1E24] rounded-2xl p-4 border border-zinc-200 dark:border-[#2D313A] space-y-4">
+        <h3 class="text-sm font-black">⚙️ 个人化设置中心</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">长期英语目标 / UP 横幅</label>
+            <input id="set-goal" type="text" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold accent-ring" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">朗读口音</label>
+            <select id="set-accent-voice" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold">
+              <option value="en-US">美式英语 (en-US)</option>
+              <option value="en-GB">英式英语 (en-GB)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">默认朗读语速：<span id="set-rate-label">1.0x</span></label>
+            <input id="set-rate" type="range" min="0.75" max="1.25" step="0.25" value="1" class="w-full accent-yellow-400 mt-1.5" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">每日新词上限</label>
+            <input id="set-new-cap" type="number" min="1" max="100" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">每日最大复习数</label>
+            <input id="set-rev-cap" type="number" min="5" max="300" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">阅读小测奖励 / Anki 清零奖励</label>
+            <div class="flex gap-2">
+              <input id="set-rew-read" type="number" min="0" class="w-1/2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold tabular-nums" title="阅读奖励" />
+              <input id="set-rew-anki" type="number" min="0" class="w-1/2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] text-xs font-bold tabular-nums" title="Anki奖励" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-bold pt-4 cursor-pointer">
+            <input id="set-autoplay" type="checkbox" class="w-4 h-4 accent-yellow-400" />
+            翻看卡片时自动朗读发音
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-zinc-500 mb-1.5">主题主色调（5 款预设）</label>
+          <div class="flex flex-wrap gap-2" id="accent-swatches">
+            <button data-sw="yellow" class="px-3 py-1.5 rounded-lg bg-[#F5D800] text-[#111216] text-xs font-black">明黄</button>
+            <button data-sw="orange" class="px-3 py-1.5 rounded-lg bg-[#FF6B2B] text-white text-xs font-black">霓虹橙</button>
+            <button data-sw="cyan" class="px-3 py-1.5 rounded-lg bg-[#00D4C8] text-[#081515] text-xs font-black">疾速青</button>
+            <button data-sw="purple" class="px-3 py-1.5 rounded-lg bg-[#A855F7] text-white text-xs font-black">电光紫</button>
+            <button data-sw="blue" class="px-3 py-1.5 rounded-lg bg-[#3B82F6] text-white text-xs font-black">碧空蓝</button>
+          </div>
+        </div>
+
+        <button id="save-settings-btn" class="px-4 py-2 rounded-xl accent-bg text-xs font-black">保存个人化设置</button>
+
+        <div class="pt-3 border-t border-zinc-200 dark:border-[#2D313A] flex flex-wrap gap-2">
+          <button id="export-json-btn" class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold">↓ 导出 JSON 完整备份</button>
+          <label class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold cursor-pointer">
+            ↑ 导入 JSON 备份
+            <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+          </label>
+          <button id="reset-demo-btn" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/30 text-xs font-bold">重置为初始演示数据</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#1B1E24]/95 backdrop-blur border-t border-[#2D313A] px-1 py-1.5 flex items-center justify-around">
+    <button data-tab="reader" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>📖</span><span>阅读</span></button>
+    <button data-tab="anki" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>🧠</span><span>温习</span></button>
+    <button data-tab="deck" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>🗂</span><span>词库</span></button>
+    <button data-tab="stats" class="mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold"><span>📊</span><span>统计</span></button>
+  </nav>
+
+  <!-- Word Inspector Drawer / Bottom Sheet -->
+  <div id="word-drawer" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-[#1B1E24] w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 border border-zinc-200 dark:border-[#2D313A] shadow-2xl max-h-[85vh] overflow-y-auto space-y-3 card-enter">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="wd-emoji" class="text-2xl">📘</span>
+            <h3 id="wd-word" class="text-xl font-black">word</h3>
+            <span id="wd-pos" class="text-[10px] font-black px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">n.</span>
+          </div>
+          <div id="wd-phonetic" class="text-xs text-zinc-500 font-mono mt-0.5">/wɜːrd/</div>
+        </div>
+        <button id="wd-close" class="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-400 hover:text-white font-bold">✕</button>
+      </div>
+
+      <!-- TTS Controls -->
+      <div class="flex items-center gap-1.5">
+        <button id="wd-speak-btn" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-black">🔊 朗读</button>
+        <button data-wspeed="0.75" class="wd-spd-btn px-2 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[11px] font-bold">0.75x</button>
+        <button data-wspeed="1" class="wd-spd-btn px-2 py-1.5 rounded-lg accent-bg text-[11px] font-black">1.0x</button>
+        <button data-wspeed="1.25" class="wd-spd-btn px-2 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[11px] font-bold">1.25x</button>
+      </div>
+
+      <div id="wd-body" class="space-y-2.5 text-xs leading-relaxed"></div>
+
+      <button id="wd-add-anki-btn" class="w-full py-2.5 rounded-xl accent-bg font-black text-sm shadow active:scale-[0.99] transition">+ 加入 Anki 词库</button>
+    </div>
+  </div>
+
+  <!-- Generic Modal (Card Editor, Batch Add, TSV Import, Confirm) -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-[70] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#1B1E24] w-full max-w-lg rounded-2xl p-5 border border-zinc-200 dark:border-[#2D313A] shadow-2xl max-h-[88vh] overflow-y-auto space-y-3 card-enter">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-black">弹窗</h3>
+        <button id="modal-close" class="text-zinc-400 hover:text-white text-xl font-bold leading-none">&times;</button>
+      </div>
+      <div id="modal-body" class="space-y-2.5 text-xs"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold">取消</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl accent-bg text-xs font-black">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       LexiFilm · 英语文章生成 & Anki 记忆工坊 — 核心引擎
+       ===================================================================== */
+    const STORAGE_KEY = 'lexifilm_studio_v1';
+    const TODAY = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
+
+    // ---------- 预置 3 篇高质量 HKDSE Lv.2→3 精读文章 ----------
+    const STARTER_ARTICLES = [
+      {
+        id: 'art_fire_1',
+        title: 'First Alarm: Teamwork Inside the Smoke',
+        topic: '消防与救援 (Firefighting & Rescue)',
+        level: 'DSE Lv.2→3 进阶',
+        format: '故事叙事 (Narrative)',
+        wordCount: 168,
+        createdAt: TODAY,
+        wovenWords: ['evacuate', 'alert', 'dedication', 'coordinate'],
+        quizCompleted: false,
+        paragraphs: [
+          {
+            en: 'When the station bell rang at 6:40 a.m., trainee firefighter Marcus felt his heart race. A small workshop near the harbour had reported thick smoke, and the crew needed to stay alert from the very first second.',
+            zh: '早上6点40分消防局警铃响起时，见习消防员马库斯心跳加速。海港附近一间小工坊报告出现浓烟，队员们必须从第一秒起就保持警觉。'
+          },
+          {
+            en: 'Inside the building, visibility dropped quickly. Captain Lee used hand signals to coordinate the team while guiding two frightened workers to evacuate through the side staircase.',
+            zh: '大楼内部能见度迅速下降。李队长用手势协调团队行动，同时引导两名受惊的工人从侧楼梯撤离。'
+          },
+          {
+            en: 'Twenty minutes later, the fire was safely under control. As Marcus removed his heavy helmet, he realised that firefighting is never a solo mission. It demands steady focus, trust, and daily dedication to training.',
+            zh: '二十分钟后，火势得到安全控制。当马库斯摘下沉重的头盔时，他意识到消防救援从来不是单打独斗的任务，它需要稳定的专注力、信任以及日复一日对训练的投入。'
+          }
+        ],
+        glossary: [
+          { word: 'alert', pos: 'adj.', phonetic: '/əˈlɜːt/', zh: '警觉的；敏锐的', enDef: 'quick to notice and respond to danger or changes', collocation: 'stay alert', contextSentence: 'The crew needed to stay alert from the very first second.', emoji: '🚨', mnemonic: 'a-（加强）+ lert（警惕）→ 响起警铃立刻保持警觉。' },
+          { word: 'coordinate', pos: 'v.', phonetic: '/kəʊˈɔːdɪneɪt/', zh: '协调；配合', enDef: 'to organise different people or parts so they work together well', collocation: 'coordinate the team', contextSentence: 'Captain Lee used hand signals to coordinate the team.', emoji: '🤝', mnemonic: 'co-（共同）+ ordin（顺序）→ 大家按顺序共同配合。' },
+          { word: 'evacuate', pos: 'v.', phonetic: '/ɪˈvækjueɪt/', zh: '撤离；疏散', enDef: 'to leave a dangerous place quickly for safety', collocation: 'evacuate through the staircase', contextSentence: 'Guiding two frightened workers to evacuate through the side staircase.', emoji: '🏃', mnemonic: 'e-（出）+ vac（空，同 vacuum）→ 把大楼里的人清空撤出去。' },
+          { word: 'dedication', pos: 'n.', phonetic: '/ˌdedɪˈkeɪʃn/', zh: '投入；奉献精神', enDef: 'hard work and loyalty given to a goal or duty', collocation: 'dedication to training', contextSentence: 'It demands steady focus, trust, and daily dedication to training.', emoji: '🔥', mnemonic: 'dedicate（奉献）的名词 → 每天坚持训练就是 dedication。' }
+        ],
+        quiz: [
+          { type: 'mc', question: 'Why did Captain Lee use hand signals inside the workshop?', options: ['The radio was broken.', 'Visibility dropped quickly in the smoke.', 'Workers were sleeping.', 'He wanted to hide from the fire.'], answerIndex: 1, explanationZh: '第二段提到 "visibility dropped quickly"，因此李队长用手势协调团队。' },
+          { type: 'mc', question: 'What is the main lesson Marcus learned at the end?', options: ['Firefighters work best alone.', 'Heavy helmets slow down rescue.', 'Firefighting requires teamwork, focus, and daily training.', 'Morning alarms are usually false.'], answerIndex: 2, explanationZh: '最后一段明确点出消防不是个人英雄主义，而是需要团队协作、专注力与日常训练投入。' },
+          { type: 'open', question: 'In your own words, what does it mean to "stay alert" during an emergency?', sampleAnswer: 'It means keeping your mind focused, watching carefully for danger, and being ready to react quickly.' }
+        ]
+      },
+      {
+        id: 'art_run_2',
+        title: 'Pacing the Harbourfront: Lessons from a 5km Run',
+        topic: '跑步与 5km 备赛 (Running & 5km Training)',
+        level: 'DSE Lv.2→3 进阶',
+        format: '科普报道 (Feature)',
+        wordCount: 162,
+        createdAt: TODAY,
+        wovenWords: ['pace', 'endurance', 'recover', 'resilience'],
+        quizCompleted: false,
+        paragraphs: [
+          {
+            en: 'Many beginners start their first 5km run far too fast because of excitement. After just one kilometre, their breathing turns heavy and their legs burn. Learning to control your pace is the secret to finishing strong.',
+            zh: '许多初学者在第一次跑 5 公里时因为太兴奋而起跑过快。才跑了一公里，呼吸就变得沉重、双腿发酸。学会控制配速，才是强力完赛的秘诀。'
+          },
+          {
+            en: 'Coaches recommend building endurance gradually through short, steady runs three times a week. Just as important, your muscles need proper sleep and gentle stretching to recover after every session.',
+            zh: '教练建议每周进行三次短而稳的慢跑，循序渐进地提升耐力。同样重要的是，每次训练后肌肉都需要充足睡眠和轻柔拉伸来恢复。'
+          },
+          {
+            en: 'When wind blows across the harbourfront and your mind tells you to stop, mental resilience takes over. Crossing the finish line teaches you that steady effort beats sudden speed.',
+            zh: '当海风迎面吹来、大脑叫你停下时，心理韧性会接管一切。冲过终点线的那一刻会教会你：稳定的努力远胜于一时的爆发。'
+          }
+        ],
+        glossary: [
+          { word: 'pace', pos: 'n.', phonetic: '/peɪs/', zh: '配速；节奏', enDef: 'the speed at which you run or move', collocation: 'control your pace', contextSentence: 'Learning to control your pace is the secret to finishing strong.', emoji: '⏱️', mnemonic: '跑 5km 最怕一开始乱了 pace（配速节奏）。' },
+          { word: 'endurance', pos: 'n.', phonetic: '/ɪnˈdjʊərəns/', zh: '耐力；持久力', enDef: 'the ability to keep doing something difficult for a long time', collocation: 'build endurance', contextSentence: 'Coaches recommend building endurance gradually.', emoji: '💪', mnemonic: 'endure（忍耐坚持）+ -ance → 坚持跑完的能力就是耐力。' },
+          { word: 'recover', pos: 'v.', phonetic: '/rɪˈkʌvə/', zh: '恢复；复原', enDef: 'to return to a healthy or normal state after tiredness', collocation: 'recover after every session', contextSentence: 'Your muscles need proper sleep and stretching to recover.', emoji: '🛌', mnemonic: 're-（重新）+ cover（覆盖保护）→ 让身体重新恢复满血。' },
+          { word: 'resilience', pos: 'n.', phonetic: '/rɪˈzɪliəns/', zh: '韧性；抗压恢复力', enDef: 'the mental strength to keep going when facing difficulties', collocation: 'mental resilience', contextSentence: 'Mental resilience takes over.', emoji: '🌱', mnemonic: '像弹簧压下去还能弹起来的状态，就是韧性。' }
+        ],
+        quiz: [
+          { type: 'mc', question: 'Why do many beginners struggle after 1 km?', options: ['They forget their shoes.', 'They start too fast out of excitement.', 'They run on wet grass.', 'They sleep too much.'], answerIndex: 1, explanationZh: '第一段指出初学者因为兴奋起跑过快，导致呼吸沉重。' },
+          { type: 'mc', question: 'What helps muscles recover after training?', options: ['Sprinting faster.', 'Skipping water.', 'Proper sleep and gentle stretching.', 'Running every hour.'], answerIndex: 2, explanationZh: '第二段提到肌肉需要 "proper sleep and gentle stretching to recover"。' },
+          { type: 'open', question: 'How does the article compare steady effort with sudden speed?', sampleAnswer: 'The article says steady effort beats sudden speed because it helps you finish strongly without burning out early.' }
+        ]
+      },
+      {
+        id: 'art_habit_3',
+        title: 'Five Minutes a Day: How Small Habits Stick',
+        topic: '音乐与习惯养成 (Music & Micro-habits)',
+        level: 'DSE Lv.2→3 进阶',
+        format: '实用指南 (Guide)',
+        wordCount: 158,
+        createdAt: TODAY,
+        wovenWords: ['consistent', 'distraction', 'progress', 'focus'],
+        quizCompleted: false,
+        paragraphs: [
+          {
+            en: 'Have you ever promised to practise guitar or study English for two hours, only to quit after three days? Big goals feel exciting, yet staying consistent with tiny steps works much better.',
+            zh: '你是否曾经发誓每天练两小时吉他或背两小时英语，结果三天就放弃了？大目标听起来很激动人心，但持续迈出微小步伐其实有效得多。'
+          },
+          {
+            en: 'Start by removing one simple distraction from your desk, such as placing your phone in another room. Then protect just five minutes of deep focus every evening.',
+            zh: '先从书桌移走一个简单的干扰源开始，比如把手机放到另一个房间。然后每天晚上守护短短五分钟的深度专注。'
+          },
+          {
+            en: 'Whenever you tick off a small task, your brain records real progress. Over a month, those quiet five-minute blocks turn into confidence you can actually feel.',
+            zh: '每当你勾掉一个小任务，大脑就会记录下真实的进步。一个月下来，这些安静的五分钟积木会变成你摸得着的自信。'
+          }
+        ],
+        glossary: [
+          { word: 'consistent', pos: 'adj.', phonetic: '/kənˈsɪstənt/', zh: '持续一致的；坚持不懈的', enDef: 'always behaving or happening in a steady, reliable way', collocation: 'stay consistent', contextSentence: 'Staying consistent with tiny steps works much better.', emoji: '📅', mnemonic: 'con-（一起）+ sist（站立）→ 每天都稳稳站在一起不缺席。' },
+          { word: 'distraction', pos: 'n.', phonetic: '/dɪˈstrækʃn/', zh: '分心事物；干扰', enDef: 'something that stops you from paying attention', collocation: 'remove distraction', contextSentence: 'Start by removing one simple distraction from your desk.', emoji: '📵', mnemonic: 'dis-（分开）+ tract（拉）→ 把你注意力拉走的东西就是干扰。' },
+          { word: 'focus', pos: 'n.', phonetic: '/ˈfəʊkəs/', zh: '专注力；焦点', enDef: 'special attention given to one task', collocation: 'deep focus', contextSentence: 'Protect just five minutes of deep focus every evening.', emoji: '🎯', mnemonic: '像相机镜头对准目标，画面就清晰了。' },
+          { word: 'progress', pos: 'n.', phonetic: '/ˈprəʊɡres/', zh: '进步；进展', enDef: 'forward movement towards a better result or goal', collocation: 'real progress', contextSentence: 'Your brain records real progress.', emoji: '📈', mnemonic: 'pro-（向前）+ gress（走）→ 每天往前走一点就是进步。' }
+        ],
+        quiz: [
+          { type: 'mc', question: 'What is suggested as the first step to remove distraction?', options: ['Buying a new desk.', 'Putting your phone in another room.', 'Turning off all lights.', 'Deleting all songs.'], answerIndex: 1, explanationZh: '第二段举例 "placing your phone in another room"。' },
+          { type: 'mc', question: 'What happens when you tick off small tasks regularly?', options: ['You forget your goal.', 'You feel sleepy.', 'Your brain records real progress and builds confidence.', 'Five minutes becomes boring.'], answerIndex: 2, explanationZh: '第三段指出大脑会记录真实进步，长期积累成自信。' },
+          { type: 'open', question: 'Give one 5-minute micro-habit you can do tonight.', sampleAnswer: 'I can review five Anki flashcards with my phone on silent in another room.' }
+        ]
+      }
+    ];
+
+    // ---------- 预置 12 张实用 HKDSE Lv.2→3 Anki 卡片 ----------
+    const STARTER_CARDS = [
+      { id: 'c_1', word: 'evacuate', phonetic: '/ɪˈvækjueɪt/', pos: 'v.', zh: '撤离；疏散', enDef: 'to leave a dangerous place quickly for safety', collocation: 'evacuate a building', contextSentence: 'Captain Lee guided two workers to evacuate through the side staircase.', emoji: '🏃', mnemonic: 'e-（出）+ vac（空）→ 把大楼清空撤离。', tags: ['消防', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_2', word: 'alert', phonetic: '/əˈlɜːt/', pos: 'adj.', zh: '警觉的；敏锐的', enDef: 'quick to notice and respond to danger', collocation: 'stay alert', contextSentence: 'The crew needed to stay alert from the very first second.', emoji: '🚨', mnemonic: '警铃一响，大脑立刻 stay alert。', tags: ['消防', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_3', word: 'dedication', phonetic: '/ˌdedɪˈkeɪʃn/', pos: 'n.', zh: '投入；奉献精神', enDef: 'hard work and loyalty given to a goal', collocation: 'dedication to training', contextSentence: 'It demands steady focus, trust, and daily dedication to training.', emoji: '🔥', mnemonic: '每天坚持训练就是 dedication。', tags: ['消防', '文章摘录'], image: '', interval: 1, reps: 1, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_4', word: 'coordinate', phonetic: '/kəʊˈɔːdɪneɪt/', pos: 'v.', zh: '协调；配合', enDef: 'to organise people so they work together well', collocation: 'coordinate the team', contextSentence: 'Captain Lee used hand signals to coordinate the team.', emoji: '🤝', mnemonic: 'co-（共同）+ ordin（顺序）→ 按顺序共同协作。', tags: ['消防', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_5', word: 'pace', phonetic: '/peɪs/', pos: 'n.', zh: '配速；节奏', enDef: 'the speed at which you run or move', collocation: 'control your pace', contextSentence: 'Learning to control your pace is the secret to finishing strong.', emoji: '⏱️', mnemonic: '5km 跑步稳住 pace 才能冲线。', tags: ['跑步', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_6', word: 'endurance', phonetic: '/ɪnˈdjʊərəns/', pos: 'n.', zh: '耐力；持久力', enDef: 'the ability to keep going for a long time', collocation: 'build endurance', contextSentence: 'Coaches recommend building endurance gradually.', emoji: '💪', mnemonic: 'endure（忍耐）的名词形式。', tags: ['跑步', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_7', word: 'recover', phonetic: '/rɪˈkʌvə/', pos: 'v.', zh: '恢复；复原', enDef: 'to return to a healthy state after tiredness', collocation: 'recover after training', contextSentence: 'Your muscles need proper sleep and stretching to recover.', emoji: '🛌', mnemonic: 're-（重新）+ cover → 重新恢复满血。', tags: ['跑步', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_8', word: 'resilience', phonetic: '/rɪˈzɪliəns/', pos: 'n.', zh: '韧性；抗压能力', enDef: 'mental strength to bounce back from difficulty', collocation: 'mental resilience', contextSentence: 'When wind blows across the harbourfront, mental resilience takes over.', emoji: '🌱', mnemonic: '像弹簧压下去还能弹起来。', tags: ['跑步', '习惯', '文章摘录'], image: '', interval: 1, reps: 1, ease: 2.35, lapses: 4, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_9', word: 'consistent', phonetic: '/kənˈsɪstənt/', pos: 'adj.', zh: '持续一致的', enDef: 'steady and reliable over time', collocation: 'stay consistent', contextSentence: 'Staying consistent with tiny steps works much better.', emoji: '📅', mnemonic: '每天稳稳站在一起不缺席。', tags: ['习惯', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_10', word: 'distraction', phonetic: '/dɪˈstrækʃn/', pos: 'n.', zh: '干扰；分心事物', enDef: 'something that takes your attention away', collocation: 'remove distraction', contextSentence: 'Start by removing one simple distraction from your desk.', emoji: '📵', mnemonic: 'dis-（分开）+ tract（拉）→ 拉走注意力。', tags: ['习惯', '文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_11', word: 'progress', phonetic: '/ˈprəʊɡres/', pos: 'n.', zh: '进步；进展', enDef: 'forward movement towards a goal', collocation: 'real progress', contextSentence: 'Whenever you tick off a small task, your brain records real progress.', emoji: '📈', mnemonic: 'pro-（向前）+ gress（走）。', tags: ['习惯', '文章摘录'], image: '', interval: 6, reps: 2, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY },
+      { id: 'c_12', word: 'focus', phonetic: '/ˈfəʊkəs/', pos: 'n.', zh: '专注力；焦点', enDef: 'special attention given to one task', collocation: 'deep focus', contextSentence: 'Protect just five minutes of deep focus every evening.', emoji: '🎯', mnemonic: '像相机镜头对准目标。', tags: ['习惯', '文章摘录'], image: '', interval: 22, reps: 4, ease: 2.6, lapses: 0, dueDate: '2027-01-10', createdAt: TODAY },
+    ];
+
+    function defaultState() {
+      return {
+        settings: {
+          goalText: 'HKDSE English Lv.2 → Lv.4 · 每日阅读 + Anki 不断签',
+          accent: 'yellow',
+          darkMode: true,
+          voiceLang: 'en-US',
+          speechRate: 1.0,
+          autoPlay: false,
+          newCap: 10,
+          revCap: 50,
+          rewardRead: 30,
+          rewardAnki: 30,
+          fontSize: 17,
+          bilingual: true
+        },
+        articles: JSON.parse(JSON.stringify(STARTER_ARTICLES)),
+        currentArticleId: 'art_fire_1',
+        cards: JSON.parse(JSON.stringify(STARTER_CARDS)),
+        wordCache: {},
+        film: { balance: 0, totalEarned: 0 },
+        streak: 1,
+        lastActiveDate: TODAY,
+        todayReviewed: 0,
+        todayNewDone: 0,
+        todayGoodCount: 0,
+        todayAnkiRewarded: false,
+        history: { [TODAY]: { reviewed: 0, articles: 0 } }
+      };
+    }
+
+    let state = loadState();
+    let activeTab = 'reader';
+    let readerMode = 'ai';
+    let wordSpeed = 1.0;
+    let activeWordObj = null;
+    let isReadingFull = false;
+    let currentAnkiFilter = 'due';
+    let currentAnkiTag = '全部标签';
+    let ankiCardMode = 'word'; // 'word' | 'cloze'
+    let ankiFlipped = false;
+    let ankiQueue = [];
+    let currentCardId = null;
+    let undoSnapshot = null;
+    let modalConfirmCb = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const p = JSON.parse(raw);
+        return { ...defaultState(), ...p, settings: { ...defaultState().settings, ...(p.settings || {}) } };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function addDays(dateStr, delta) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function toast(msg, type = 'accent') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'warn' ? 'bg-rose-500 text-white' : type === 'ok' ? 'bg-emerald-500 text-white' : 'accent-bg';
+      el.className = `${cls} px-4 py-2 rounded-xl shadow-xl text-xs font-black card-enter`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2300);
+    }
+
+    function awardFilm(amount, reason) {
+      if (amount <= 0) return;
+      state.film.balance += amount;
+      state.film.totalEarned += amount;
+      saveState();
+      toast(`🎞️ +${amount} 学习菲林（${reason}）`);
+      renderHeader();
+    }
+
+    function speakText(text, rate = state.settings.speechRate, onEnd = null) {
+      if (!('speechSynthesis' in window)) { toast('当前浏览器不支持语音朗读', 'warn'); return; }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = state.settings.voiceLang || 'en-US';
+      u.rate = rate || 1.0;
+      if (onEnd) u.onend = onEnd;
+      window.speechSynthesis.speak(u);
+    }
+
+    // ---------- Gemini API 封装（带超时与优雅回退） ----------
+    async function callGeminiJSON(prompt, schemaObj) {
+      const apiKey = '';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: schemaObj
+        }
+      };
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 22000);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Empty response');
+        return JSON.parse(text);
+      } catch (err) {
+        clearTimeout(timer);
+        throw err;
+      }
+    }
+
+    // ---------- 主题与头部渲染 ----------
+    function applyTheme() {
+      document.body.dataset.accent = state.settings.accent || 'yellow';
+      const dark = !!state.settings.darkMode;
+      document.documentElement.classList.toggle('dark', dark);
+      document.getElementById('icon-sun').classList.toggle('hidden', !dark);
+      document.getElementById('icon-moon').classList.toggle('hidden', dark);
+    }
+
+    function renderHeader() {
+      document.getElementById('header-goal-chip').textContent = `🎯 ${state.settings.goalText}`;
+      document.querySelector('#header-streak span').textContent = state.streak;
+      document.getElementById('header-film-count').textContent = state.film.balance.toLocaleString('zh-CN');
+      document.getElementById('shelf-count').textContent = state.articles.length;
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.className = `nav-btn flex-1 py-2 px-3 rounded-xl text-xs font-black transition ${b.dataset.tab === tab ? 'accent-bg shadow' : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+      });
+      document.querySelectorAll('.mnav-btn').forEach(b => {
+        b.className = `mnav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold ${b.dataset.tab === tab ? 'accent-text' : 'text-zinc-400'}`;
+      });
+      if (tab === 'reader') renderReader();
+      if (tab === 'anki') { buildAnkiQueue(); renderAnki(); }
+      if (tab === 'deck') renderDeck();
+      if (tab === 'stats') renderStats();
+    }
+
+    // ---------- TAB 1: 阅读工坊 ----------
+    function getWeaveCandidates() {
+      return state.cards
+        .filter(c => c.dueDate <= TODAY || c.lapses >= 3)
+        .sort((a, b) => (b.lapses - a.lapses) || a.dueDate.localeCompare(b.dueDate))
+        .slice(0, 6);
+    }
+
+    function renderWeavePreview() {
+      const box = document.getElementById('weave-preview-chips');
+      const cands = getWeaveCandidates();
+      if (!document.getElementById('gen-weave-toggle').checked) {
+        box.innerHTML = '<span class="text-[11px] text-zinc-400">已关闭自动织入</span>';
+        return;
+      }
+      box.innerHTML = cands.length === 0
+        ? '<span class="text-[11px] text-zinc-400">暂无到期单词</span>'
+        : cands.map(c => `<span class="px-2 py-0.5 rounded-md accent-soft accent-text-adaptive text-[11px] font-bold">${esc(c.word)}</span>`).join('');
+    }
+
+    function getCurrentArticle() {
+      return state.articles.find(a => a.id === state.currentArticleId) || state.articles[0];
+    }
+
+    function tokenizeParagraph(text, wovenSet) {
+      const cardMap = {};
+      state.cards.forEach(c => { cardMap[c.word.toLowerCase()] = c; });
+      // Split keeping punctuation and whitespace intact
+      return text.split(/(\s+|[.,!?;:"'()—–])/g).map(part => {
+        if (!part || !/[A-Za-z]/.test(part)) return esc(part);
+        const clean = part.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').toLowerCase();
+        const card = cardMap[clean];
+        let cls = 'w-tok';
+        if (wovenSet.has(clean)) cls += ' w-woven';
+        else if (card) {
+          if (card.reps === 0) cls += ' w-new';
+          else if (card.interval >= 21) cls += ' w-mastered';
+          else cls += ' w-learning';
+        }
+        return `<span class="${cls}" data-word="${esc(clean)}">${esc(part)}</span>`;
+      }).join('');
+    }
+
+    function renderShelf() {
+      const q = (document.getElementById('shelf-search').value || '').trim().toLowerCase();
+      const items = state.articles.filter(a => !q || `${a.title} ${a.topic} ${a.level}`.toLowerCase().includes(q));
+      const list = document.getElementById('shelf-list');
+      list.innerHTML = items.map(a => `
+        <div class="p-3 rounded-xl border ${a.id === state.currentArticleId ? 'accent-soft accent-border' : 'bg-zinc-50 dark:bg-[#111216] border-zinc-200 dark:border-[#2D313A]'} flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold text-zinc-500">${esc(a.level)} · ${esc(a.format)}</div>
+            <div class="text-xs font-black leading-snug mt-0.5">${esc(a.title)}</div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button data-open-art="${a.id}" class="text-[11px] font-black accent-text-adaptive hover:underline">打开阅读</button>
+            ${state.articles.length > 1 ? `<button data-del-art="${a.id}" class="text-[11px] font-bold text-rose-500">删除</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-open-art]').forEach(b => b.addEventListener('click', () => {
+        state.currentArticleId = b.dataset.openArt;
+        saveState();
+        document.getElementById('article-shelf').classList.add('hidden');
+        renderReader();
+      }));
+      list.querySelectorAll('[data-del-art]').forEach(b => b.addEventListener('click', () => {
+        state.articles = state.articles.filter(x => x.id !== b.dataset.delArt);
+        if (state.currentArticleId === b.dataset.delArt) state.currentArticleId = state.articles[0].id;
+        saveState(); renderHeader(); renderShelf(); renderReader();
+      }));
+    }
+
+    function renderReader() {
+      renderWeavePreview();
+      renderShelf();
+      const art = getCurrentArticle();
+      if (!art) return;
+
+      document.getElementById('art-level-badge').textContent = art.level;
+      document.getElementById('art-format-badge').textContent = art.format;
+      document.getElementById('art-wordcount-badge').textContent = `~${art.wordCount || 160} 词`;
+      document.getElementById('art-title').textContent = art.title;
+
+      const wb = document.getElementById('art-woven-banner');
+      if (art.wovenWords && art.wovenWords.length > 0) {
+        wb.classList.remove('hidden');
+        wb.innerHTML = `<span class="text-zinc-500">本篇融入目标词：</span>` + art.wovenWords.map(w => `<span class="px-2 py-0.5 rounded accent-soft accent-text-adaptive">${esc(w)}</span>`).join('');
+      } else { wb.classList.add('hidden'); }
+
+      document.getElementById('bilingual-toggle-btn').textContent = state.settings.bilingual ? '双语对照' : '纯英文';
+      const paraBox = document.getElementById('art-paragraphs');
+      paraBox.style.fontSize = `${state.settings.fontSize || 17}px`;
+      const wovenSet = new Set((art.wovenWords || []).map(w => w.toLowerCase()));
+      paraBox.innerHTML = art.paragraphs.map((p, idx) => `
+        <div class="art-para space-y-1.5 transition-all" data-pidx="${idx}">
+          <p class="leading-[1.8]">${tokenizeParagraph(p.en, wovenSet)}</p>
+          ${state.settings.bilingual ? `<p class="font-sans text-[0.82em] text-zinc-500 dark:text-zinc-400 leading-relaxed">${esc(p.zh)}</p>` : ''}
+        </div>
+      `).join('');
+
+      paraBox.querySelectorAll('.w-tok').forEach(span => {
+        span.addEventListener('click', () => openWordInspector(span.dataset.word, span.closest('.art-para').querySelector('p').textContent));
+      });
+
+      // Render Quiz
+      document.getElementById('quiz-reward-num').textContent = state.settings.rewardRead;
+      document.getElementById('quiz-done-badge').classList.toggle('hidden', !art.quizCompleted);
+      const qBox = document.getElementById('quiz-questions');
+      qBox.innerHTML = (art.quiz || []).map((q, qi) => {
+        if (q.type === 'mc') {
+          return `
+            <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] space-y-2" data-qi="${qi}">
+              <div class="text-xs font-black">${qi + 1}. ${esc(q.question)}</div>
+              <div class="space-y-1.5">
+                ${q.options.map((opt, oi) => `
+                  <label class="flex items-center gap-2 text-xs cursor-pointer">
+                    <input type="radio" name="quiz_q_${qi}" value="${oi}" class="accent-yellow-400" />
+                    <span>${esc(opt)}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div class="quiz-exp hidden text-[11px] p-2 rounded-lg"></div>
+            </div>
+          `;
+        }
+        return `
+          <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] space-y-2" data-qi="${qi}">
+            <div class="text-xs font-black">${qi + 1}. ${esc(q.question)}</div>
+            <textarea class="w-full p-2 rounded-lg bg-white dark:bg-[#1B1E24] border border-zinc-200 dark:border-[#2D313A] text-xs" rows="2" placeholder="用自己的英文简单回答..."></textarea>
+            <div class="quiz-exp hidden text-[11px] p-2 rounded-lg bg-blue-500/15 text-blue-400">参考回答：${esc(q.sampleAnswer || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function openWordInspector(word, contextSentence) {
+      const lower = word.toLowerCase();
+      const art = getCurrentArticle();
+      let info = (art?.glossary || []).find(g => g.word.toLowerCase() === lower)
+        || state.wordCache[lower]
+        || state.cards.find(c => c.word.toLowerCase() === lower);
+
+      document.getElementById('word-drawer').classList.remove('hidden');
+      document.getElementById('wd-word').textContent = word;
+      document.getElementById('wd-pos').textContent = info?.pos || '...';
+      document.getElementById('wd-phonetic').textContent = info?.phonetic || '正在查询发音与释义...';
+      document.getElementById('wd-emoji').textContent = info?.emoji || '📘';
+
+      const existingCard = state.cards.find(c => c.word.toLowerCase() === lower);
+      const addBtn = document.getElementById('wd-add-anki-btn');
+      if (existingCard) {
+        addBtn.textContent = existingCard.interval >= 21 ? '✓ 已掌握（点击去词库查看）' : '✓ 已在 Anki 词库中';
+      } else {
+        addBtn.textContent = '+ 加入 Anki 词库';
+      }
+
+      if (!info) {
+        document.getElementById('wd-body').innerHTML = `<div class="py-4 text-center text-zinc-400 flex items-center justify-center gap-2"><span class="spinner"></span>AI 正在解析单词「${esc(word)}」...</div>`;
+        try {
+          const schema = {
+            type: 'OBJECT',
+            properties: {
+              word: { type: 'STRING' }, lemma: { type: 'STRING' }, pos: { type: 'STRING' },
+              phonetic: { type: 'STRING' }, zh: { type: 'STRING' }, enDef: { type: 'STRING' },
+              collocation: { type: 'STRING' }, contextSentence: { type: 'STRING' },
+              emoji: { type: 'STRING' }, mnemonic: { type: 'STRING' }
+            }
+          };
+          info = await callGeminiJSON(`Explain the English word "${word}" in this context: "${contextSentence}". Return concise HKDSE Lv.2-4 friendly JSON with Simplified Chinese translation (zh) and mnemonic tip.`, schema);
+          state.wordCache[lower] = info;
+          saveState();
+        } catch (e) {
+          info = { word, pos: 'vocab', phonetic: '', zh: '（离线模式：点击上方加入词库后手动补充释义）', enDef: 'Tap Add to Anki to edit locally.', collocation: '', contextSentence, emoji: '📝', mnemonic: '' };
+          toast('离线查词：已为你保留原句，可加入词库编辑', 'warn');
+        }
+      }
+
+      activeWordObj = { ...info, contextSentence: info.contextSentence || contextSentence };
+      document.getElementById('wd-word').textContent = info.word || word;
+      document.getElementById('wd-pos').textContent = info.pos || 'n.';
+      document.getElementById('wd-phonetic').textContent = info.phonetic || '';
+      document.getElementById('wd-emoji').textContent = info.emoji || '📘';
+      document.getElementById('wd-body').innerHTML = `
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#111216] border border-zinc-200 dark:border-[#2D313A] space-y-1.5">
+          <div class="text-sm font-black text-zinc-900 dark:text-white">${esc(info.zh)}</div>
+          <div class="text-zinc-500 dark:text-zinc-400">${esc(info.enDef || '')}</div>
+          ${info.collocation ? `<div class="text-amber-500 font-bold">常用搭配：${esc(info.collocation)}</div>` : ''}
+        </div>
+        ${activeWordObj.contextSentence ? `<div class="text-zinc-600 dark:text-zinc-300 italic font-serif">“${esc(activeWordObj.contextSentence)}”</div>` : ''}
+        ${info.mnemonic ? `<div class="p-2.5 rounded-xl accent-soft text-zinc-800 dark:text-zinc-200"><strong>💡 助记：</strong>${esc(info.mnemonic)}</div>` : ''}
+      `;
+    }
+
+    // ---------- TAB 2: Anki SM-2 ----------
+    function previewInterval(card, rating) {
+      // rating: 1=Again, 2=Hard, 3=Good, 4=Easy
+      const i = card.interval || 0;
+      const e = card.ease || 2.5;
+      const r = card.reps || 0;
+      if (rating === 1) return { interval: 0, reps: 0, ease: Math.max(1.3, e - 0.2), label: '< 10 分钟' };
+      if (rating === 2) {
+        const ni = r === 0 ? 1 : Math.max(1, Math.round(i * 1.2));
+        return { interval: ni, reps: r + 1, ease: Math.max(1.3, e - 0.15), label: `${ni} 天` };
+      }
+      if (rating === 3) {
+        const ni = r === 0 ? 1 : (r === 1 ? 6 : Math.max(1, Math.round(i * e)));
+        return { interval: ni, reps: r + 1, ease: e, label: `${ni} 天` };
+      }
+      const ni = r === 0 ? 4 : Math.max(4, Math.round(i * e * 1.3));
+      return { interval: ni, reps: r + 1, ease: Math.min(3.0, e + 0.15), label: `${ni} 天` };
+    }
+
+    function buildAnkiQueue() {
+      let pool = state.cards.slice();
+      if (currentAnkiTag !== '全部标签') pool = pool.filter(c => (c.tags || []).includes(currentAnkiTag));
+      if (currentAnkiFilter === 'due') pool = pool.filter(c => c.dueDate <= TODAY);
+      else if (currentAnkiFilter === 'new') pool = pool.filter(c => c.reps === 0);
+      else if (currentAnkiFilter === 'leech') pool = pool.filter(c => c.lapses >= 4);
+      pool.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (b.lapses - a.lapses));
+      ankiQueue = pool.map(c => c.id);
+      if (!ankiQueue.includes(currentCardId)) currentCardId = ankiQueue[0] || null;
+      ankiFlipped = false;
+    }
+
+    function renderAnki() {
+      document.querySelectorAll('.qfilter-btn').forEach(b => {
+        b.className = `qfilter-btn px-3 py-1 rounded-lg text-xs font-black ${b.dataset.qfilter === currentAnkiFilter ? 'accent-bg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}`;
+      });
+      const tags = ['全部标签', ...Array.from(new Set(state.cards.flatMap(c => c.tags || [])))];
+      const tc = document.getElementById('anki-tag-chips');
+      tc.innerHTML = tags.map(t => `<button data-atag="${esc(t)}" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${t === currentAnkiTag ? 'accent-soft accent-text-adaptive border accent-border' : 'bg-zinc-100 dark:bg-[#111216] text-zinc-500'}">${esc(t)}</button>`).join('');
+      tc.querySelectorAll('[data-atag]').forEach(b => b.addEventListener('click', () => { currentAnkiTag = b.dataset.atag; buildAnkiQueue(); renderAnki(); }));
+
+      const newCnt = state.cards.filter(c => c.reps === 0 && c.dueDate <= TODAY).length;
+      const learnCnt = state.cards.filter(c => c.reps > 0 && c.interval < 21 && c.dueDate <= TODAY).length;
+      const revCnt = state.cards.filter(c => c.interval >= 21 && c.dueDate <= TODAY).length;
+      document.getElementById('q-new-cnt').textContent = newCnt;
+      document.getElementById('q-learn-cnt').textContent = learnCnt;
+      document.getElementById('q-rev-cnt').textContent = revCnt;
+      document.getElementById('anki-undo-btn').disabled = !undoSnapshot;
+
+      const stage = document.getElementById('anki-stage');
+      const card = state.cards.find(c => c.id === currentCardId);
+      if (!card) {
+        if (!state.todayAnkiRewarded && state.todayReviewed > 0) {
+          state.todayAnkiRewarded = true;
+          awardFilm(state.settings.rewardAnki, 'Anki 今日温习清零');
+        }
+        stage.innerHTML = `
+          <div class="m-auto text-center space-y-3 py-8">
+            <div class="text-5xl">🎉</div>
+            <h3 class="text-xl font-black">当前队列已全部温习完成！</h3>
+            <p class="text-xs text-zinc-500">去「阅读工坊」读一篇文章或切换上方筛选继续练习吧。</p>
+            <button id="go-reader-after-anki" class="px-4 py-2 rounded-xl accent-bg text-xs font-black">返回阅读工坊</button>
+          </div>
+        `;
+        const btn = document.getElementById('go-reader-after-anki');
+        if (btn) btn.addEventListener('click', () => switchTab('reader'));
+        return;
+      }
+
+      const clozeSentence = card.contextSentence
+        ? card.contextSentence.replace(new RegExp(`\\b${card.word}\\b`, 'gi'), '________')
+        : `________ (${card.pos})`;
+
+      const p1 = previewInterval(card, 1).label;
+      const p2 = previewInterval(card, 2).label;
+      const p3 = previewInterval(card, 3).label;
+      const p4 = previewInterval(card, 4).label;
+
+      stage.innerHTML = `
+        <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+          <div class="flex items-center gap-1.5">
+            <button data-cmode="word" class="px-2.5 py-1 rounded-lg ${ankiCardMode === 'word' ? 'accent-bg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">单词模式</button>
+            <button data-cmode="cloze" class="px-2.5 py-1 rounded-lg ${ankiCardMode === 'cloze' ? 'accent-bg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">语境完形</button>
+          </div>
+          <div class="flex items-center gap-2">
+            ${card.lapses >= 4 ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-500">顽固词</span>' : ''}
+            <button id="card-edit-inline" class="px-2 py-1 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-400 hover:text-white">✏️ 编辑</button>
+          </div>
+        </div>
+
+        <div class="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-3">
+          ${card.image ? `<img src="${esc(card.image)}" alt="" class="w-24 h-24 object-cover rounded-xl border border-zinc-200 dark:border-[#2D313A]" />` : `<div class="text-4xl">${esc(card.emoji || '📘')}</div>`}
+          ${ankiCardMode === 'word'
+            ? `<div class="text-3xl sm:text-4xl font-black tracking-tight">${esc(card.word)}</div>
+               <div class="text-xs font-mono text-zinc-500">${esc(card.phonetic || '')}</div>`
+            : `<div class="text-lg sm:text-xl font-serif leading-relaxed max-w-md">“${esc(clozeSentence)}”</div>`
+          }
+          <button id="card-speak-btn" class="px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs font-bold hover:opacity-80">🔊 发音 (R)</button>
+          <div class="flex flex-wrap justify-center gap-1">${(card.tags || []).map(t => `<span class="text-[10px] px-2 py-0.5 rounded bg-zinc-100 dark:bg-[#111216] text-zinc-500">${esc(t)}</span>`).join('')}</div>
+
+          ${ankiFlipped ? `
+            <div class="w-full max-w-md mt-3 pt-4 border-t border-zinc-200 dark:border-[#2D313A] text-left space-y-2 text-xs card-enter">
+              <div class="text-base font-black text-zinc-900 dark:text-white"><span class="text-xs font-bold text-amber-500 mr-1.5">${esc(card.pos)}</span>${esc(card.zh)}</div>
+              <div class="text-zinc-500 dark:text-zinc-400">${esc(card.enDef || '')}</div>
+              ${card.collocation ? `<div class="font-bold text-emerald-500">搭配：${esc(card.collocation)}</div>` : ''}
+              ${card.contextSentence ? `<div class="font-serif italic text-zinc-600 dark:text-zinc-300">“${esc(card.contextSentence)}”</div>` : ''}
+              ${card.mnemonic ? `<div class="p-2.5 rounded-xl accent-soft"><strong>💡 助记：</strong>${esc(card.mnemonic)}</div>` : ''}
+            </div>
+          ` : ''}
+        </div>
+
+        ${ankiFlipped
+          ? `<div class="grid grid-cols-4 gap-2">
+              <button data-rate="1" class="py-2.5 rounded-xl bg-rose-500/20 text-rose-500 border border-rose-500/40 font-black text-xs active:scale-95 transition">重来<div class="text-[10px] opacity-80 tabular-nums">${p1}</div></button>
+              <button data-rate="2" class="py-2.5 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/40 font-black text-xs active:scale-95 transition">困难<div class="text-[10px] opacity-80 tabular-nums">${p2}</div></button>
+              <button data-rate="3" class="py-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-black text-xs active:scale-95 transition">良好<div class="text-[10px] opacity-80 tabular-nums">${p3}</div></button>
+              <button data-rate="4" class="py-2.5 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/40 font-black text-xs active:scale-95 transition">简单<div class="text-[10px] opacity-80 tabular-nums">${p4}</div></button>
+            </div>`
+          : `<button id="flip-card-btn" class="w-full py-3 rounded-xl accent-bg font-black text-sm shadow active:scale-[0.99] transition">显示答案 (Space)</button>`
+        }
+      `;
+
+      stage.querySelectorAll('[data-cmode]').forEach(b => b.addEventListener('click', () => { ankiCardMode = b.dataset.cmode; renderAnki(); }));
+      document.getElementById('card-speak-btn').addEventListener('click', () => speakText(card.word));
+      document.getElementById('card-edit-inline').addEventListener('click', () => openCardEditor(card.id));
+      const fb = document.getElementById('flip-card-btn');
+      if (fb) fb.addEventListener('click', () => {
+        ankiFlipped = true;
+        if (state.settings.autoPlay) speakText(card.word);
+        renderAnki();
+      });
+      stage.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => rateCard(card.id, Number(b.dataset.rate))));
+    }
+
+    function rateCard(cardId, rating) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      undoSnapshot = {
+        card: JSON.parse(JSON.stringify(card)),
+        todayReviewed: state.todayReviewed,
+        todayGoodCount: state.todayGoodCount,
+        filmBal: state.film.balance,
+        filmTot: state.film.totalEarned
+      };
+      const res = previewInterval(card, rating);
+      card.interval = res.interval;
+      card.reps = res.reps;
+      card.ease = res.ease;
+      if (rating === 1) {
+        card.lapses = (card.lapses || 0) + 1;
+        card.dueDate = TODAY;
+      } else {
+        card.dueDate = addDays(TODAY, Math.max(1, res.interval));
+        state.todayGoodCount++;
+      }
+      state.todayReviewed++;
+      if (!state.history[TODAY]) state.history[TODAY] = { reviewed: 0, articles: 0 };
+      state.history[TODAY].reviewed++;
+      if (state.todayReviewed % 10 === 0) awardFilm(10, '额外复习 10 张加成');
+
+      saveState();
+      buildAnkiQueue();
+      renderAnki();
+    }
+
+    // ---------- TAB 3: 词库管理 & TSV ----------
+    function renderDeck() {
+      const q = (document.getElementById('deck-search').value || '').trim().toLowerCase();
+      const sf = document.getElementById('deck-status-filter').value;
+      const sort = document.getElementById('deck-sort').value;
+
+      let list = state.cards.filter(c => {
+        if (sf === 'new' && c.reps !== 0) return false;
+        if (sf === 'learning' && !(c.reps > 0 && c.interval < 21)) return false;
+        if (sf === 'mastered' && c.interval < 21) return false;
+        if (sf === 'leech' && c.lapses < 4) return false;
+        if (!q) return true;
+        return `${c.word} ${c.zh} ${(c.tags || []).join(' ')}`.toLowerCase().includes(q);
+      });
+
+      if (sort === 'due') list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      else if (sort === 'recent') list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      else if (sort === 'alpha') list.sort((a, b) => a.word.localeCompare(b.word));
+      else if (sort === 'lapses') list.sort((a, b) => b.lapses - a.lapses);
+
+      document.getElementById('deck-total-cnt').textContent = state.cards.length;
+      const box = document.getElementById('deck-list');
+      box.innerHTML = list.length === 0
+        ? `<div class="sm:col-span-2 text-center py-8 text-xs text-zinc-400">没有匹配的单词卡片</div>`
+        : list.map(c => {
+          const st = c.lapses >= 4 ? ['顽固', 'bg-rose-500/20 text-rose-500']
+            : c.reps === 0 ? ['新词', 'bg-blue-500/20 text-blue-400']
+            : c.interval >= 21 ? ['已掌握', 'bg-emerald-500/20 text-emerald-400']
+            : ['学习中', 'bg-orange-500/20 text-orange-400'];
+          return `
+            <div class="bg-white dark:bg-[#1B1E24] rounded-xl p-3 border border-zinc-200 dark:border-[#2D313A] flex flex-col justify-between gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span>${esc(c.emoji || '📘')}</span>
+                    <span class="font-black text-sm">${esc(c.word)}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${st[1]}">${st[0]}</span>
+                  </div>
+                  <div class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">${esc(c.pos)} ${esc(c.zh)}</div>
+                </div>
+                <span class="text-[10px] text-zinc-400 tabular-nums shrink-0">${c.interval}天</span>
+              </div>
+              <div class="flex items-center justify-between pt-1 border-t border-zinc-100 dark:border-[#2D313A]/60 text-[11px]">
+                <span class="text-zinc-400 tabular-nums">到期 ${c.dueDate}</span>
+                <div class="flex gap-2">
+                  <button data-dc-edit="${c.id}" class="font-bold accent-text-adaptive">编辑</button>
+                  <button data-dc-del="${c.id}" class="font-bold text-rose-500">删</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      box.querySelectorAll('[data-dc-edit]').forEach(b => b.addEventListener('click', () => openCardEditor(b.dataset.dcEdit)));
+      box.querySelectorAll('[data-dc-del]').forEach(b => b.addEventListener('click', () => {
+        state.cards = state.cards.filter(x => x.id !== b.dataset.dcDel);
+        saveState(); renderDeck(); toast('已删除卡片');
+      }));
+    }
+
+    function openCardEditor(id = null) {
+      const c = id ? state.cards.find(x => x.id === id) : { word: '', phonetic: '', pos: 'n.', zh: '', enDef: '', collocation: '', contextSentence: '', emoji: '📘', mnemonic: '', tags: ['文章摘录'], image: '' };
+      openModal({
+        title: id ? '编辑卡片' : '新增 Anki 卡片',
+        bodyHTML: `
+          <div class="space-y-2">
+            <div class="flex gap-2">
+              <input id="ce-word" value="${esc(c.word)}" placeholder="英文单词" class="flex-1 px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216] font-bold" />
+              <button type="button" id="ce-ai-btn" class="px-3 py-2 rounded-lg accent-soft accent-text-adaptive font-black text-[11px] shrink-0">✨ AI 补全</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="ce-emoji" value="${esc(c.emoji || '📘')}" placeholder="Emoji" class="px-2 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216] text-center" />
+              <input id="ce-pos" value="${esc(c.pos)}" placeholder="词性" class="px-2 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216]" />
+              <input id="ce-pho" value="${esc(c.phonetic)}" placeholder="音标" class="px-2 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216] font-mono" />
+            </div>
+            <input id="ce-zh" value="${esc(c.zh)}" placeholder="中文释义" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216] font-bold" />
+            <input id="ce-en" value="${esc(c.enDef)}" placeholder="简短英文释义" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216]" />
+            <input id="ce-col" value="${esc(c.collocation)}" placeholder="常用搭配" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216]" />
+            <textarea id="ce-ctx" rows="2" placeholder="原句/例句" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216]">${esc(c.contextSentence)}</textarea>
+            <input id="ce-mnem" value="${esc(c.mnemonic)}" placeholder="助记提示" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216]" />
+            <input id="ce-tags" value="${esc((c.tags || []).join(', '))}" placeholder="标签（逗号分隔）" class="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-[#111216]" />
+          </div>
+        `,
+        onConfirm: () => {
+          const w = document.getElementById('ce-word').value.trim();
+          if (!w) { toast('单词不能为空', 'warn'); return; }
+          const obj = {
+            ...(id ? c : { id: 'c_' + Date.now(), interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY, image: '' }),
+            word: w,
+            emoji: document.getElementById('ce-emoji').value.trim() || '📘',
+            pos: document.getElementById('ce-pos').value.trim(),
+            phonetic: document.getElementById('ce-pho').value.trim(),
+            zh: document.getElementById('ce-zh').value.trim(),
+            enDef: document.getElementById('ce-en').value.trim(),
+            collocation: document.getElementById('ce-col').value.trim(),
+            contextSentence: document.getElementById('ce-ctx').value.trim(),
+            mnemonic: document.getElementById('ce-mnem').value.trim(),
+            tags: document.getElementById('ce-tags').value.split(/[,，]/).map(x => x.trim()).filter(Boolean)
+          };
+          if (id) state.cards = state.cards.map(x => x.id === id ? obj : x);
+          else state.cards.unshift(obj);
+          saveState(); toast(id ? '卡片已更新' : '新卡片已添加', 'ok');
+          if (activeTab === 'deck') renderDeck();
+          if (activeTab === 'anki') renderAnki();
+        }
+      });
+
+      document.getElementById('ce-ai-btn').addEventListener('click', async () => {
+        const w = document.getElementById('ce-word').value.trim();
+        if (!w) { toast('请先输入英文单词', 'warn'); return; }
+        const btn = document.getElementById('ce-ai-btn');
+        btn.textContent = '补全中...';
+        try {
+          const res = await callGeminiJSON(`Complete flashcard info for English word "${w}" (HKDSE Lv.2-4).`, {
+            type: 'OBJECT',
+            properties: { phonetic: { type: 'STRING' }, pos: { type: 'STRING' }, zh: { type: 'STRING' }, enDef: { type: 'STRING' }, collocation: { type: 'STRING' }, contextSentence: { type: 'STRING' }, emoji: { type: 'STRING' }, mnemonic: { type: 'STRING' } }
+          });
+          document.getElementById('ce-pho').value = res.phonetic || '';
+          document.getElementById('ce-pos').value = res.pos || '';
+          document.getElementById('ce-zh').value = res.zh || '';
+          document.getElementById('ce-en').value = res.enDef || '';
+          document.getElementById('ce-col').value = res.collocation || '';
+          document.getElementById('ce-ctx').value = res.contextSentence || '';
+          document.getElementById('ce-emoji').value = res.emoji || '📘';
+          document.getElementById('ce-mnem').value = res.mnemonic || '';
+          toast('AI 补全成功！', 'ok');
+        } catch (e) {
+          toast('AI 接口暂不可用，请手动填写', 'warn');
+        }
+        btn.textContent = '✨ AI 补全';
+      });
+    }
+
+    // ---------- TAB 4: 统计与定制 ----------
+    function renderStats() {
+      const mastered = state.cards.filter(c => c.interval >= 21).length;
+      const learning = state.cards.filter(c => c.reps > 0 && c.interval < 21 && c.lapses < 4).length;
+      const leech = state.cards.filter(c => c.lapses >= 4).length;
+      const newCnt = state.cards.filter(c => c.reps === 0).length;
+      const tmr = addDays(TODAY, 1);
+      const tmrDue = state.cards.filter(c => c.dueDate <= tmr).length;
+      const ret = state.todayReviewed > 0 ? Math.round((state.todayGoodCount / state.todayReviewed) * 100) + '%' : '--';
+
+      document.getElementById('st-today-rev').textContent = state.todayReviewed;
+      document.getElementById('st-tmr-due').textContent = tmrDue;
+      document.getElementById('st-retention').textContent = ret;
+      document.getElementById('st-streak').textContent = `${state.streak}天`;
+      document.getElementById('st-mastered').textContent = mastered;
+      document.getElementById('st-articles').textContent = state.articles.length;
+
+      // SVG 14-day bar chart
+      const dates = [];
+      for (let i = 13; i >= 0; i--) dates.push(addDays(TODAY, -i));
+      const vals = dates.map(d => (state.history[d]?.reviewed || 0) + (state.history[d]?.articles || 0) * 5);
+      const maxV = Math.max(10, ...vals);
+      const bars = dates.map((d, i) => {
+        const h = Math.max(2, (vals[i] / maxV) * 110);
+        const x = 10 + i * 24;
+        return `<rect x="${x}" y="${125 - h}" width="16" height="${h}" rx="4" fill="var(--accent)" opacity="${vals[i] > 0 ? 1 : 0.2}" />
+                <text x="${x + 8}" y="140" font-size="9" text-anchor="middle" fill="#888">${d.slice(8)}</text>`;
+      }).join('');
+      document.getElementById('svg-activity-chart').innerHTML = `<svg viewBox="0 0 350 150" class="w-full h-full">${bars}</svg>`;
+
+      // Mastery distribution bars
+      const total = Math.max(1, state.cards.length);
+      document.getElementById('svg-mastery-chart').innerHTML = `
+        <div class="w-full space-y-2 text-xs font-bold tabular-nums">
+          ${[['新词', newCnt, 'bg-blue-500'], ['学习中', learning, 'bg-orange-500'], ['顽固词', leech, 'bg-rose-500'], ['已掌握', mastered, 'bg-emerald-500']].map(([label, n, bg]) => `
+            <div>
+              <div class="flex justify-between mb-0.5"><span>${label}</span><span>${n} (${Math.round((n / total) * 100)}%)</span></div>
+              <div class="h-2 rounded-full bg-zinc-200 dark:bg-[#111216] overflow-hidden"><div class="h-full ${bg}" style="width:${(n / total) * 100}%"></div></div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      // Film panel
+      document.getElementById('film-cur-bal').textContent = state.film.balance.toLocaleString('zh-CN');
+      document.getElementById('film-total-bal').textContent = state.film.totalEarned.toLocaleString('zh-CN');
+      document.getElementById('film-ten-label').textContent = `${state.film.balance} / 1,600`;
+      document.getElementById('film-ten-bar').style.width = `${Math.min(100, (state.film.balance / 1600) * 100)}%`;
+
+      // Settings populate
+      const s = state.settings;
+      document.getElementById('set-goal').value = s.goalText;
+      document.getElementById('set-accent-voice').value = s.voiceLang;
+      document.getElementById('set-rate').value = s.speechRate;
+      document.getElementById('set-rate-label').textContent = `${s.speechRate}x`;
+      document.getElementById('set-new-cap').value = s.newCap;
+      document.getElementById('set-rev-cap').value = s.revCap;
+      document.getElementById('set-rew-read').value = s.rewardRead;
+      document.getElementById('set-rew-anki').value = s.rewardAnki;
+      document.getElementById('set-autoplay').checked = s.autoPlay;
+    }
+
+    function openModal({ title, bodyHTML, onConfirm }) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHTML;
+      modalConfirmCb = onConfirm;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      modalConfirmCb = null;
+    }
+
+    // ---------- Event Bindings ----------
+    function bindEvents() {
+      document.querySelectorAll('.nav-btn, .mnav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => { state.settings.darkMode = !state.settings.darkMode; applyTheme(); saveState(); });
+      document.getElementById('header-goal-chip').addEventListener('click', () => switchTab('stats'));
+      document.getElementById('header-film-pill').addEventListener('click', () => switchTab('stats'));
+
+      // Reader sub-modes
+      document.querySelectorAll('.rmode-btn').forEach(b => b.addEventListener('click', () => {
+        readerMode = b.dataset.rmode;
+        document.querySelectorAll('.rmode-btn').forEach(x => x.className = `rmode-btn px-3 py-1.5 rounded-lg text-xs font-black transition ${x.dataset.rmode === readerMode ? 'accent-bg' : 'text-zinc-500'}`);
+        document.getElementById('rmode-ai').classList.toggle('hidden', readerMode !== 'ai');
+        document.getElementById('rmode-paste').classList.toggle('hidden', readerMode !== 'paste');
+      }));
+      document.querySelector('.rmode-btn[data-rmode="ai"]').click();
+
+      document.getElementById('toggle-shelf-btn').addEventListener('click', () => document.getElementById('article-shelf').classList.toggle('hidden'));
+      document.getElementById('shelf-search').addEventListener('input', renderShelf);
+
+      document.querySelectorAll('.topic-chip').forEach(ch => ch.addEventListener('click', () => {
+        document.getElementById('gen-topic').value = ch.dataset.topic;
+      }));
+      document.getElementById('gen-weave-toggle').addEventListener('change', renderWeavePreview);
+
+      // AI Generate Article
+      document.getElementById('gen-article-btn').addEventListener('click', async () => {
+        const topic = document.getElementById('gen-topic').value.trim() || 'Daily life in Hong Kong';
+        const level = document.getElementById('gen-level').value;
+        const wordCount = document.getElementById('gen-length').value;
+        const format = document.getElementById('gen-format').value;
+        const weave = document.getElementById('gen-weave-toggle').checked ? getWeaveCandidates().map(c => c.word) : [];
+        const btn = document.getElementById('gen-article-btn');
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner"></span> 正在生成文章与词汇...`;
+        try {
+          const schema = {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' }, topic: { type: 'STRING' }, level: { type: 'STRING' }, format: { type: 'STRING' }, wordCount: { type: 'INTEGER' },
+              wovenWords: { type: 'ARRAY', items: { type: 'STRING' } },
+              paragraphs: { type: 'ARRAY', items: { type: 'OBJECT', properties: { en: { type: 'STRING' }, zh: { type: 'STRING' } } } },
+              glossary: { type: 'ARRAY', items: { type: 'OBJECT', properties: { word: { type: 'STRING' }, pos: { type: 'STRING' }, phonetic: { type: 'STRING' }, zh: { type: 'STRING' }, enDef: { type: 'STRING' }, collocation: { type: 'STRING' }, contextSentence: { type: 'STRING' }, emoji: { type: 'STRING' }, mnemonic: { type: 'STRING' } } } },
+              quiz: { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING' }, question: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } }, answerIndex: { type: 'INTEGER' }, explanationZh: { type: 'STRING' }, sampleAnswer: { type: 'STRING' } } } }
+            }
+          };
+          const prompt = `Write an engaging HKDSE reading article in English with Simplified Chinese translations.
+Topic: ${topic}. Difficulty: ${level}. Target words: ~${wordCount}. Format: ${format}.
+Naturally weave in these review words if provided: ${weave.join(', ')}.
+Include 8 key glossary words and 3 quiz questions (2 multiple choice with type "mc" and 1 open question with type "open").`;
+          const art = await callGeminiJSON(prompt, schema);
+          art.id = 'art_' + Date.now();
+          art.createdAt = TODAY;
+          art.quizCompleted = false;
+          state.articles.unshift(art);
+          state.currentArticleId = art.id;
+          if (!state.history[TODAY]) state.history[TODAY] = { reviewed: 0, articles: 0 };
+          state.history[TODAY].articles++;
+          saveState(); renderHeader(); renderReader();
+          toast('✨ 新文章已生成并加入书架！', 'ok');
+        } catch (e) {
+          toast('当前离线或 API 超时，已保留现有精选文章', 'warn');
+        }
+        btn.disabled = false;
+        btn.innerHTML = '<span>✨ 立即生成精读文章</span>';
+      });
+
+      // Paste Analyzer
+      document.getElementById('analyze-paste-btn').addEventListener('click', async () => {
+        const raw = document.getElementById('paste-input').value.trim();
+        if (!raw) { toast('请先粘贴英文文本', 'warn'); return; }
+        const btn = document.getElementById('analyze-paste-btn');
+        btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> 正在拆解文本...`;
+        try {
+          const schema = {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              paragraphs: { type: 'ARRAY', items: { type: 'OBJECT', properties: { en: { type: 'STRING' }, zh: { type: 'STRING' } } } },
+              glossary: { type: 'ARRAY', items: { type: 'OBJECT', properties: { word: { type: 'STRING' }, pos: { type: 'STRING' }, phonetic: { type: 'STRING' }, zh: { type: 'STRING' }, enDef: { type: 'STRING' }, collocation: { type: 'STRING' }, contextSentence: { type: 'STRING' }, emoji: { type: 'STRING' }, mnemonic: { type: 'STRING' } } } },
+              quiz: { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING' }, question: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } }, answerIndex: { type: 'INTEGER' }, explanationZh: { type: 'STRING' } } } }
+            }
+          };
+          const art = await callGeminiJSON(`Split this English passage into bilingual paragraphs (en + Simplified Chinese zh), extract 6 key HKDSE vocabulary cards into glossary, and create 2 multiple choice questions (type "mc"):\n\n${raw}`, schema);
+          art.id = 'art_' + Date.now(); art.topic = '自有文本'; art.level = '自定义精读'; art.format = '文本拆解'; art.wordCount = raw.split(/\s+/).length; art.wovenWords = []; art.quizCompleted = false;
+          state.articles.unshift(art); state.currentArticleId = art.id;
+          saveState(); renderHeader(); renderReader();
+          toast('文本拆解完成！', 'ok');
+        } catch (e) {
+          toast('分析失败或离线，请稍后重试', 'warn');
+        }
+        btn.disabled = false; btn.innerHTML = '<span>🔍 AI 智能拆解与提取生词</span>';
+      });
+
+      // Reader toolbar
+      document.getElementById('font-dec-btn').addEventListener('click', () => { state.settings.fontSize = Math.max(13, (state.settings.fontSize || 17) - 2); saveState(); renderReader(); });
+      document.getElementById('font-inc-btn').addEventListener('click', () => { state.settings.fontSize = Math.min(24, (state.settings.fontSize || 17) + 2); saveState(); renderReader(); });
+      document.getElementById('bilingual-toggle-btn').addEventListener('click', () => { state.settings.bilingual = !state.settings.bilingual; saveState(); renderReader(); });
+
+      document.getElementById('read-aloud-btn').addEventListener('click', () => {
+        const btn = document.getElementById('read-aloud-btn');
+        if (isReadingFull) {
+          window.speechSynthesis.cancel();
+          isReadingFull = false; btn.textContent = '🔊 整篇朗读';
+          return;
+        }
+        const art = getCurrentArticle();
+        if (!art) return;
+        isReadingFull = true; btn.textContent = '⏹ 停止朗读';
+        const fullText = art.paragraphs.map(p => p.en).join(' ');
+        speakText(fullText, state.settings.speechRate, () => { isReadingFull = false; btn.textContent = '🔊 整篇朗读'; });
+      });
+
+      document.getElementById('batch-add-btn').addEventListener('click', () => {
+        const art = getCurrentArticle();
+        const gl = art?.glossary || [];
+        if (gl.length === 0) { toast('本篇暂无生词表', 'warn'); return; }
+        openModal({
+          title: '一键收录本篇生词',
+          bodyHTML: gl.map((g, i) => {
+            const exists = state.cards.some(c => c.word.toLowerCase() === g.word.toLowerCase());
+            return `<label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-zinc-50 dark:bg-[#111216]">
+              <div class="flex items-center gap-2"><input type="checkbox" class="batch-cb accent-yellow-400" value="${i}" ${exists ? '' : 'checked'} /><strong>${esc(g.word)}</strong> <span class="text-zinc-500">${esc(g.zh)}</span></div>
+              ${exists ? '<span class="text-[10px] text-emerald-500 font-bold">已在词库</span>' : ''}
+            </label>`;
+          }).join(''),
+          onConfirm: () => {
+            let added = 0;
+            document.querySelectorAll('.batch-cb:checked').forEach(cb => {
+              const g = gl[Number(cb.value)];
+              if (!state.cards.some(c => c.word.toLowerCase() === g.word.toLowerCase())) {
+                state.cards.unshift({ id: 'c_' + Date.now() + '_' + added, ...g, tags: ['文章摘录'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY });
+                added++;
+              }
+            });
+            saveState(); renderReader();
+            toast(`已收录 ${added} 个新单词到 Anki 词库！`, 'ok');
+          }
+        });
+      });
+
+      // Quiz submit
+      document.getElementById('submit-quiz-btn').addEventListener('click', () => {
+        const art = getCurrentArticle();
+        if (!art) return;
+        let correct = 0, mcTotal = 0;
+        (art.quiz || []).forEach((q, qi) => {
+          const wrap = document.querySelector(`[data-qi="${qi}"]`);
+          const exp = wrap.querySelector('.quiz-exp');
+          exp.classList.remove('hidden');
+          if (q.type === 'mc') {
+            mcTotal++;
+            const sel = wrap.querySelector(`input[name="quiz_q_${qi}"]:checked`);
+            const ok = sel && Number(sel.value) === q.answerIndex;
+            if (ok) correct++;
+            exp.className = `quiz-exp text-[11px] p-2 rounded-lg ${ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`;
+            exp.textContent = `${ok ? '✓ 正确！' : '✗ 再看看：'}${q.explanationZh || ''}`;
+          }
+        });
+        if (!art.quizCompleted) {
+          art.quizCompleted = true;
+          awardFilm(state.settings.rewardRead, `精读小测 ${correct}/${mcTotal}`);
+          document.getElementById('quiz-done-badge').classList.remove('hidden');
+        } else {
+          toast(`本次得分 ${correct}/${mcTotal}`, 'ok');
+        }
+      });
+
+      // Word Drawer
+      document.getElementById('wd-close').addEventListener('click', () => document.getElementById('word-drawer').classList.add('hidden'));
+      document.getElementById('wd-speak-btn').addEventListener('click', () => speakText(document.getElementById('wd-word').textContent, wordSpeed));
+      document.querySelectorAll('.wd-spd-btn').forEach(b => b.addEventListener('click', () => {
+        wordSpeed = Number(b.dataset.wspeed);
+        document.querySelectorAll('.wd-spd-btn').forEach(x => x.className = `wd-spd-btn px-2 py-1.5 rounded-lg text-[11px] font-bold ${Number(x.dataset.wspeed) === wordSpeed ? 'accent-bg' : 'bg-zinc-100 dark:bg-zinc-800'}`);
+      }));
+      document.getElementById('wd-add-anki-btn').addEventListener('click', () => {
+        if (!activeWordObj) return;
+        const lower = activeWordObj.word.toLowerCase();
+        if (state.cards.some(c => c.word.toLowerCase() === lower)) { toast('该单词已在词库中'); return; }
+        state.cards.unshift({
+          id: 'c_' + Date.now(), word: activeWordObj.word, phonetic: activeWordObj.phonetic || '', pos: activeWordObj.pos || '',
+          zh: activeWordObj.zh || '', enDef: activeWordObj.enDef || '', collocation: activeWordObj.collocation || '',
+          contextSentence: activeWordObj.contextSentence || '', emoji: activeWordObj.emoji || '📘',
+          mnemonic: activeWordObj.mnemonic || '', tags: ['文章摘录'], image: '',
+          interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY
+        });
+        saveState();
+        document.getElementById('wd-add-anki-btn').textContent = '✓ 已在 Anki 词库中';
+        toast(`已将「${activeWordObj.word}」加入 Anki！`, 'ok');
+        renderReader();
+      });
+
+      // Anki Filters & Undo
+      document.querySelectorAll('.qfilter-btn').forEach(b => b.addEventListener('click', () => { currentAnkiFilter = b.dataset.qfilter; buildAnkiQueue(); renderAnki(); }));
+      document.getElementById('anki-undo-btn').addEventListener('click', () => {
+        if (!undoSnapshot) return;
+        const idx = state.cards.findIndex(c => c.id === undoSnapshot.card.id);
+        if (idx >= 0) state.cards[idx] = undoSnapshot.card;
+        state.todayReviewed = undoSnapshot.todayReviewed;
+        state.todayGoodCount = undoSnapshot.todayGoodCount;
+        state.film.balance = undoSnapshot.filmBal;
+        state.film.totalEarned = undoSnapshot.filmTot;
+        undoSnapshot = null;
+        saveState(); buildAnkiQueue(); renderHeader(); renderAnki();
+        toast('已撤销上一张评分');
+      });
+
+      // Keyboard shortcuts for Anki
+      window.addEventListener('keydown', e => {
+        if (activeTab !== 'anki' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (e.code === 'Space') { e.preventDefault(); const fb = document.getElementById('flip-card-btn'); if (fb) fb.click(); }
+        if (e.key === 'r' || e.key === 'R') { const sb = document.getElementById('card-speak-btn'); if (sb) sb.click(); }
+        if (ankiFlipped && ['1', '2', '3', '4'].includes(e.key) && currentCardId) rateCard(currentCardId, Number(e.key));
+      });
+
+      // Deck manager
+      document.getElementById('deck-add-btn').addEventListener('click', () => openCardEditor(null));
+      ['deck-search', 'deck-status-filter', 'deck-sort'].forEach(id => document.getElementById(id).addEventListener('input', renderDeck));
+      document.getElementById('deck-export-tsv').addEventListener('click', () => {
+        const rows = state.cards.map(c => {
+          const front = `${c.word} ${c.phonetic || ''}\n${c.contextSentence || ''}`.replace(/\t|\r?\n/g, ' ');
+          const back = `${c.zh} | ${c.pos || ''} | ${c.enDef || ''} | ${c.collocation || ''} | ${c.mnemonic || ''}`.replace(/\t|\r?\n/g, ' ');
+          const tags = (c.tags || []).join(' ');
+          return `${front}\t${back}\t${tags}`;
+        });
+        const blob = new Blob([rows.join('\n')], { type: 'text/tab-separated-values;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lexifilm_anki_${TODAY}.tsv`; a.click();
+        toast('已导出 Anki TSV 文件！', 'ok');
+      });
+
+      document.getElementById('deck-import-tsv-btn').addEventListener('click', () => {
+        openModal({
+          title: '导入 TSV / CSV 单词表',
+          bodyHTML: `<p class="text-zinc-500">每行格式：<code>单词[Tab/逗号]中文释义[Tab/逗号]例句(可选)</code></p>
+            <textarea id="tsv-paste" rows="6" placeholder="ambitious\t有抱负的\tHe is an ambitious student." class="w-full p-2.5 rounded-lg bg-zinc-100 dark:bg-[#111216] font-mono text-xs"></textarea>`,
+          onConfirm: () => {
+            const lines = document.getElementById('tsv-paste').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            let cnt = 0;
+            lines.forEach(line => {
+              const parts = line.includes('\t') ? line.split('\t') : line.split(',');
+              const w = (parts[0] || '').trim();
+              if (!w || state.cards.some(c => c.word.toLowerCase() === w.toLowerCase())) return;
+              state.cards.unshift({
+                id: 'c_' + Date.now() + '_' + cnt, word: w, phonetic: '', pos: '', zh: (parts[1] || '').trim(),
+                enDef: '', collocation: '', contextSentence: (parts[2] || '').trim(), emoji: '📘', mnemonic: '',
+                tags: ['导入'], image: '', interval: 0, reps: 0, ease: 2.5, lapses: 0, dueDate: TODAY, createdAt: TODAY
+              });
+              cnt++;
+            });
+            saveState(); renderDeck();
+            toast(`成功导入 ${cnt} 张新卡片！`, 'ok');
+          }
+        });
+      });
+
+      // Stats & Settings
+      document.getElementById('set-rate').addEventListener('input', e => document.getElementById('set-rate-label').textContent = `${e.target.value}x`);
+      document.querySelectorAll('#accent-swatches button').forEach(b => b.addEventListener('click', () => {
+        state.settings.accent = b.dataset.sw; applyTheme(); saveState(); toast('已切换主题主色调');
+      }));
+      document.getElementById('save-settings-btn').addEventListener('click', () => {
+        const s = state.settings;
+        s.goalText = document.getElementById('set-goal').value.trim() || s.goalText;
+        s.voiceLang = document.getElementById('set-accent-voice').value;
+        s.speechRate = parseFloat(document.getElementById('set-rate').value) || 1.0;
+        s.newCap = parseInt(document.getElementById('set-new-cap').value) || 10;
+        s.revCap = parseInt(document.getElementById('set-rev-cap').value) || 50;
+        s.rewardRead = parseInt(document.getElementById('set-rew-read').value) || 30;
+        s.rewardAnki = parseInt(document.getElementById('set-rew-anki').value) || 30;
+        s.autoPlay = document.getElementById('set-autoplay').checked;
+        saveState(); renderHeader(); toast('个人化设置已保存！', 'ok');
+      });
+
+      document.getElementById('copy-film-keep-btn').addEventListener('click', () => {
+        const text = `${TODAY} | +${state.film.balance} 学习菲林 | [LexiFilm] Anki连签${state.streak}天 · 复习${state.todayReviewed}张 · 阅读${state.articles.length}篇`;
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('✓ 已复制 Keep 同步行！', 'ok'); } catch (e) { toast('复制失败', 'warn'); }
+        ta.remove();
+      });
+      document.getElementById('reset-film-bal-btn').addEventListener('click', () => {
+        state.film.balance = 0; saveState(); renderHeader(); renderStats(); toast('当前余额已归零，累计总产完整保留');
+      });
+
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lexifilm_backup_${TODAY}.json`; a.click();
+        toast('已导出完整 JSON 备份');
+      });
+      document.getElementById('import-json-input').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { state = { ...defaultState(), ...JSON.parse(r.result) }; saveState(); applyTheme(); renderHeader(); switchTab(activeTab); toast('备份恢复成功！', 'ok'); }
+          catch (err) { toast('JSON 格式无效', 'warn'); }
+        };
+        r.readAsText(f); e.target.value = '';
+      });
+      document.getElementById('reset-demo-btn').addEventListener('click', () => openModal({
+        title: '重置为初始演示数据？',
+        bodyHTML: '此操作将恢复 3 篇预置文章与 12 张示例卡片，清空你新增的自定义内容。',
+        onConfirm: () => { state = defaultState(); saveState(); applyTheme(); renderHeader(); switchTab('reader'); toast('已重置为演示数据'); }
+      }));
+
+      // Modal close
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-cancel').addEventListener('click', closeModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => { const cb = modalConfirmCb; closeModal(); if (cb) cb(); });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      renderHeader();
+      bindEvents();
+      switchTab('reader');
+    });
+  </script>
+</body>
+</html>
